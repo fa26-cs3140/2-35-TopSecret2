@@ -8,6 +8,16 @@ Interfaces
 stubbed out classes
 Tests (blackbox)
 
+Due by beginning of class 11/17
+Completed Code
+
+Due by EOD 11/19
+Finish any code needed
+Update tests for whitebox testing
+Run through the full system
+
+
+
 Model goals (for 11/20):
 Add countries to facilities
 Add read status for messages
@@ -16,3 +26,4 @@ Update ERD with changes
 Get agent by Name
 Get user by Name
 Better data validation
+
