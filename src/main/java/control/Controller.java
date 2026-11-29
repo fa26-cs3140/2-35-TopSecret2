@@ -145,22 +145,30 @@ public class Controller implements ControllerInterface {
     public String showMainMenu(String username) {
         boolean admin = access.isAdmin(username);
         StringBuilder menu = new StringBuilder();
+
         menu.append("1. Browse briefs\n");
         menu.append("2. Browse agents\n");
         menu.append("3. Browse facilities\n");
         menu.append("4. Browse missions\n");
         menu.append("5. Browse countries\n");
         menu.append("6. Change Password\n");
+
         if (admin) {
             menu.append("7. Create a new user\n");
             menu.append("8. Promote or Demote users\n");
             menu.append("9. Review audit log\n");
         }
+
         menu.append("10. Send or view messages\n");
+
         if (admin) {
             menu.append("11. Assign agent to mission\n");
+            menu.append("12. Manage Web Sessions\n");
+            menu.append("13. Exit/logout\n");
+        } else {
+            menu.append("12. Exit/logout\n");
         }
-        menu.append("12. Exit/logout\n");
+
         menu.append("Enter an option number:");
         return menu.toString();
     }
@@ -235,7 +243,14 @@ public class Controller implements ControllerInterface {
                     return "No brief found with this id";
                 }
                 audit(username, LoggedAction.READ, itemType + " " + id);
-                return "Title: " + requested.getTitle() + "\nDate: " + requested.getDate() + "\nContent: " + requested.getContent();
+                Mission mission = store.getMission(requested.getMissionID());
+
+                return "Title: " + requested.getTitle()
+                        + "\nDate: " + requested.getDate()
+                        + "\nContent: " + requested.getContent()
+                        + "\n\nRelated Mission: "
+                        + (mission == null ? "None" :
+                        mission.getMissionID() + " : " + mission.getTitle());
             }
             case "agents": {
                 Agent requested = store.getAgentByID(id);
@@ -243,7 +258,17 @@ public class Controller implements ControllerInterface {
                     return "No agent found with this id";
                 }
                 audit(username, LoggedAction.READ, itemType + " " + id);
-                return "Name: " + requested.getName() + "\nDoB: " + requested.getDate_of_birth() + "\nDoDeath: " + requested.getDate_of_death() + "\nNotes: " + requested.getNotes();
+                Facility facility = store.getFacility(requested.getFacilityID());
+                List<Mission> missions = store.listMissionsForAgent(id);
+
+                return "Name: " + requested.getName()
+                        + "\nDoB: " + requested.getDate_of_birth()
+                        + "\nDoDeath: " + requested.getDate_of_death()
+                        + "\nNotes: " + requested.getNotes()
+                        + "\n\nFacility: "
+                        + (facility == null ? "None" :
+                        facility.getFacilityID() + " : " + facility.getName())
+                        + "\n\nMissions:\n" + formatMissions(missions);
             }
             case "facilities": {
                 Facility requested = store.getFacility(id);
@@ -251,7 +276,16 @@ public class Controller implements ControllerInterface {
                     return "No facility found with this id";
                 }
                 audit(username, LoggedAction.READ, itemType + " " + id);
-                return "Name: " + requested.getName() + "\nAbbreviation: " + requested.getAbbreviation();
+                Country country = store.getCountry(requested.getCountryID());
+                List<Agent> agents = store.listAgentsForFacility(id);
+                List<Mission> missions = store.listMissionsForFacility(id);
+
+                return "Name: " + requested.getName()
+                        + "\nAbbreviation: " + requested.getAbbreviation()
+                        + "\nCountry: " + (country == null ? "None" :
+                        country.getCountryID() + " : " + country.getName())
+                        + "\n\nAgents:\n" + formatAgents(agents)
+                        + "\n\nMissions:\n" + formatMissions(missions);
             }
             case "missions": {
                 Mission requested = store.getMission(id);
@@ -259,7 +293,15 @@ public class Controller implements ControllerInterface {
                     return "No mission found with this id";
                 }
                 audit(username, LoggedAction.READ, itemType + " " + id);
-                return "Title: " + requested.getTitle() + "\nFacility ID: " + requested.getFacilityID();
+                Facility facility = store.getFacility(requested.getFacilityID());
+                List<Agent> agents = store.listAgentsForMission(id);
+                List<Brief> briefs = store.listBriefsForMission(id);
+
+                return "Title: " + requested.getTitle()
+                        + "\nFacility: " + (facility == null ? "None" :
+                        facility.getFacilityID() + " : " + facility.getName())
+                        + "\n\nAgents:\n" + formatAgents(agents)
+                        + "\n\nBriefs:\n" + formatBriefs(briefs);
             }
             case "countries": {
                 Country requested = store.getCountry(id);
@@ -267,7 +309,10 @@ public class Controller implements ControllerInterface {
                     return "No country found with this id";
                 }
                 audit(username, LoggedAction.READ, itemType + " " + id);
-                return "Name: " + requested.getName();
+                List<Facility> facilities = store.listFacilitiesForCountry(id);
+
+                return "Name: " + requested.getName()
+                        + "\n\nFacilities:\n" + formatFacilities(facilities);
             }
             default:
                 return "Invalid option";
@@ -337,6 +382,12 @@ public class Controller implements ControllerInterface {
         if (!access.isAdmin(username)) {
             return "Not allowed";
         }
+        for (int i = 0; i< fields.size(); i++) {
+            if (fields.get(i).isBlank()){
+                fields.set(i, null);
+            }
+        }
+
         try {
             switch (itemType) {
                 case "briefs": {
@@ -686,5 +737,38 @@ public class Controller implements ControllerInterface {
             return "No session found with this token";
         }
         return listWebSessions(username);
+    }
+
+
+    private String formatAgents(List<Agent> agents) {
+        List<String> lines = new ArrayList<>();
+        for (Agent a : agents) {
+            lines.add(a.getAgentID() + " : " + a.getName());
+        }
+        return lines.isEmpty() ? "None" : String.join("\n", lines);
+    }
+
+    private String formatMissions(List<Mission> missions) {
+        List<String> lines = new ArrayList<>();
+        for (Mission m : missions) {
+            lines.add(m.getMissionID() + " : " + m.getTitle());
+        }
+        return lines.isEmpty() ? "None" : String.join("\n", lines);
+    }
+
+    private String formatBriefs(List<Brief> briefs) {
+        List<String> lines = new ArrayList<>();
+        for (Brief b : briefs) {
+            lines.add(b.getBriefID() + " : " + b.getTitle());
+        }
+        return lines.isEmpty() ? "None" : String.join("\n", lines);
+    }
+
+    private String formatFacilities(List<Facility> facilities) {
+        List<String> lines = new ArrayList<>();
+        for (Facility f : facilities) {
+            lines.add(f.getFacilityID() + " : " + f.getName());
+        }
+        return lines.isEmpty() ? "None" : String.join("\n", lines);
     }
 }
