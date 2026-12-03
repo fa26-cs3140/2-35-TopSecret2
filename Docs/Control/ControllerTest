@@ -1,134 +1,50 @@
-Controller tests
+WebServerController integration tests
 ------------------------------
-hasUsersDelegatesToUsers - hasUsers passes straight through to users.hasUser, true and false
-verifyLoginDelegatesToUsers - verifyLogin passes through and is verified against the mock
-needsPasswordSetupDelegatesToUsers - needsPasswordSetup passes through and is verified against the mock
-isAdminDelegatesToAccess - isAdmin passes through to access.isAdmin
-createFirstAccountSucceeds - first account creates the user, sets the password, returns "Account is created!"
-createFirstAccountReturnsExceptionMessage - createUser throwing returns the exception message
-changePasswordSucceeds - changePassword delegates and returns "Password changed"
-changePasswordReturnsExceptionMessage - changePassword throwing returns the exception message
-createUserSucceedsForAdmin - admin creating a user returns "" and calls users.createUser
-createUserRefusesNonAdmin - non-admin gets "Not allowed" and users is never touched
-createUserReturnsExceptionMessage - createUser throwing returns the exception message
-manageAccessPromotesUser - admin promote returns "alice was promoted"
-manageAccessDemotesUser - admin demote returns "alice was demoted"
-manageAccessFalseResultIsNotAllowed - promote returning false gives "Not allowed"
-manageAccessRefusesNonAdmin - non-admin manageAccess returns "Not allowed"
-manageAccessRejectsBadAction - unknown action returns "Invalid option"
-listUsernamesExcludesCaller - admin list excludes the caller, others joined with newlines
-listUsernamesRefusesNonAdmin - non-admin list returns "Not allowed" and users is never touched
-showMainMenuShowsAdminOptions - admin menu shows all 12 options
-showMainMenuHidesAdminOptions - standard menu shows 1-6, 10 and 12 only
-browseMainMenuShowsAdminOptions - admin browse menu shows List, Read, Add, Edit, Back
-browseMainMenuHidesAdminOptions - standard browse menu shows List, Read, Back only
-browseMainMenuRejectsBadType - unknown type returns "Invalid option"
-browseMainMenuAcceptsCountries - countries browse menu shows List, Read, Add, Edit, Back
-listEntriesListsBriefs - briefs list as "id : title" lines
-listEntriesListsAgents - agents list as "id : name" lines
-listEntriesListsFacilities - facilities list as "id : name" lines
-listEntriesListsMissions - missions list as "id : title" lines
-listEntriesListsCountries - countries list as "id : name" lines
-listEntriesRejectsBadType - unknown type returns "Invalid option"
-readEntryPrintsBriefAndAudits - brief read prints Title/Date/Content and logs a READ audit for "briefs 1"
-readEntryPrintsAgent - agent read prints Name/DoB/DoDeath/Notes
-readEntryPrintsFacility - facility read prints Name/Abbreviation
-readEntryPrintsMission - mission read prints Title/Facility ID
-readEntryPrintsCountry - country read prints Name
-readEntryHandlesUnknownId - unknown brief id returns "No brief found with this id"
-readEntryRejectsBadType - unknown type returns "Invalid option"
-readEntryShowsMissionRulesAndStatus - mission read prints Rules and Status
-readEntryShowsAgentStatusAndHistory - agent read prints Status and the mission history
-addEntryAddsBriefAuditsAndRelists - admin brief add audits CREATE "briefs 7" and relists
-addEntryAddsAgentWithoutMission - admin agent add with a status captures facilityID, name, and status and relists
-addEntryAddsMission - admin mission add captures title, facilityID, isActive, and rules and relists
-addEntryAddsMissionInactiveLondon - admin mission add with "false" and "LONDON" captures inactive status and London rules
-addEntryAddsAgentActiveNoDeath - admin agent add with a blank date of death stores null and ACTIVE
-addEntryAddsAgentBadStatus - a bad status returns the enum message
-addEntryAddsMissionBadRules - bad rules return the enum message
-addEntryAddsFacility - admin facility add captures name and abbreviation and relists
-addEntryAddsFacilityWithCountry - admin facility add with a country id parses it and still adds the facility
-addEntryAddsCountry - admin country add captures the name and relists
-addEntryRefusesNonAdmin - non-admin add returns "Not allowed" and store is never touched
-addEntryRejectsBadType - unknown type returns "Invalid option"
-addEntryReturnsBadNumberMessage - non-numeric missionID returns the parse message
-addEntryShortListIsNotEnoughFields - a short field list returns "Not enough fields" and store is never touched
-addEntryReturnsStoreMessage - store throwing returns its message
-editEntryEditsBriefAndRelists - brief edit updates id/missionID/title and relists
-editEntryKeepsAgentMission - agent edit updates facilityID, name, and status and relists
-editEntryEditsMission - mission edit updates title, facilityID, isActive, and rules
-editEntryEditsAgentStatus - agent edit updates the status and keeps a blank date of death null
-editEntryBlankRequiredFieldReturnsDateMessage - a blank required field returns the date message, not a crash
-editEntryBlankDodStoresNull - a blank date of death stores null
-editEntryBlankNotesStoresNull - blank notes store null
-editEntryBlankStatusReturnsEnumMessage - a blank status returns the enum message
-editEntryRefusesNonAdmin - non-admin edit returns "Not allowed" and store is never touched
-editEntryHandlesUnknownId - unknown brief id returns "No brief found with this id"
-editEntryRejectsBadType - unknown type returns "Invalid option"
-editEntryShortListIsNotEnoughFields - a short field list returns "Not enough fields" and store is never touched
-editEntryEditsFacility - facility edit updates name and abbreviation and relists
-editEntryEditsCountry - country edit updates the name and relists
-editEntryEditsBriefAuditsEdit - brief edit logs an EDIT audit for "briefs 1"
-editEntryReturnsStoreMessage - store throwing on update returns its message
-reviewAuditLogFormatsEntries - audit log formats as "time : user : read/create : record" lines
-reviewAuditLogRefusesNonAdmin - non-admin audit review returns "Not allowed"
-reviewAuditLogEmptyIsEmpty - empty log returns ""
-assignAgentToMissionSucceeds - admin assign returns "Agent 1 assigned to mission 2"
-assignAgentToMissionRefusesNonAdmin - non-admin assign returns "Not allowed"
-assignAgentToMissionReturnsStoreMessage - store throwing returns "Not implemented yet"
-assignAgentToMissionRejectsInactiveMission - store refusing an inactive mission returns "Mission is not active."
-assignAgentToMissionRejectsInactiveAgent - store refusing an inactive agent returns "Agent is not active."
-assignAgentToMissionRejectsDeadAgent - store refusing a dead agent returns "Agent is dead."
-sendMessageFindsAgentCaseInsensitively - "ghost" finds Ghost and returns "Message sent to Ghost"
-sendMessageHandlesUnknownAgent - unknown agent returns "No agent found with this name"
-viewMessagesShowsOwnMessages - "ghost" sees own messages joined with newlines
-viewMessagesWithoutAgentIsEmpty - no matching agent returns "No messages"
-viewMessagesEmptyListIsEmpty - empty message list returns "No messages"
-getFormFieldsReturnsNewBriefFields - new brief form has 4 fields in order, missionID options from the store
-getFormFieldsReturnsEditBriefFields - edit brief form prefills missionID, title, date, content
-getFormFieldsReturnsNewAgentFields - new agent form has 6 fields, facilityID options from the store, status dropdown last
-getFormFieldsReturnsNewFacilityFields - new facility form has 3 fields, countryID options from the store
-getFormFieldsReturnsNewMissionFields - new mission form has 4 fields, facilityID options from the store, status and rules dropdowns
-getFormFieldsReturnsEditAgentFields - edit agent form prefills all six fields including status
-getFormFieldsReturnsEditMissionFields - edit mission form prefills title, facilityID, status, and rules
-getFormFieldsReturnsNewCountryFields - new country form has 1 field, the name
-getFormFieldsReturnsEditCountryFields - edit country form prefills the name
-getFormFieldsUnknownIdReturnsEmpty - edit for an unknown id returns an empty list
-getFormFieldsRefusesNonAdmin - non-admin getFormFields returns an empty list
-getFormFieldsUnknownTypeReturnsEmpty - unknown type returns an empty list
-getFormFieldsNoUserType - "users" type returns an empty list
-searchEntriesFindsBriefByTitle - search finds a brief by its title
-searchEntriesIsCaseInsensitive - search matches case-insensitively
-searchEntriesFindsAcrossTypes - search finds matches across types, briefs first
-searchEntriesReturnsNoMatches - no match returns "No matches"
-searchEntriesEmptyQueryReturnsNoMatches - an empty query returns "No matches"
-listMessagesShowsOwnMessages - own messages list as "id : content", unread marked
-listMessagesUnknownUserIsEmpty - a user with no matching agent sees "No messages"
-listMessagesEmptyListIsEmpty - empty message list returns "No messages"
-listMessagesReturnsExceptionMessage - retrieveMessages throwing returns the exception message
-readMessageMarksFoundMessageRead - reading a message marks it read and returns "id : content"
-readMessageUnknownIdReturnsNotFound - an unknown message id returns "No message found with this id"
-readMessageUnknownUserReturnsNotFound - a user with no matching agent gets "No message found with this id"
-hasUnreadMessagesTrueWhenUnread - an unread message means true
-hasUnreadMessagesFalseWhenAllRead - all messages read means false
-hasUnreadMessagesFalseWhenNoMessages - no messages means false
-hasUnreadMessagesFalseWhenNoAgent - no matching agent means false
-hasUnreadMessagesFalseWhenStoreThrows - retrieveMessages throwing means false
-listWebSessionsListsSessions - admin list shows "token : username : lastActivity" lines
-listWebSessionsEmptyIsEmpty - admin list with no sessions returns ""
-listWebSessionsRefusesNonAdmin - non-admin list returns "Not allowed"
-deleteWebSessionRevokesAndRelists - admin delete revokes the token and returns the updated list
-deleteWebSessionUnknownTokenReturnsNotFound - an unknown token returns "No session found with this token"
-deleteWebSessionRefusesNonAdmin - non-admin delete returns "Not allowed"
-Notes: collaborators are Mockito mocks; every method is
-tested on its real returned text, reusing the HW5
-UserInterface wording and inputs. The interface has
-19 methods plus 6 new HW7 methods, 1 new HW8 method
-(hasUnreadMessages), and the FormField record.
-ControllerTest setUp mocks a SessionManager
-and passes it as the 6th constructor argument.
-The 14 stub tests from week 1 are now real tests:
-form fields, search, messages, and web sessions.
-The menu tests now expect 12 options, and countries
-have list, read, add, and edit tests.
-Run: .\gradlew test --tests "control.ControllerTest" --console=plain
+unauthenticatedRootShowsLoginForm - root without a cookie shows the login form
+invalidLoginShowsErrorWithoutCookie - bad credentials show "Invalid username or password." and set no cookie
+validLoginSetsSessionCookie - good credentials redirect with a session cookie and Max-Age=1800
+authenticatedBrowseCallsController - browse with a cookie calls the controller and shows its text
+browseWithoutCookieShowsLoginForm - browse without a cookie shows the login form and never touches the controller
+unknownPathReturnsErrorPageNotCrash - unknown path returns an error page, never a crash
+logoutClearsSession - logout removes the session, so the old cookie gets the login form again
+auditRouteCallsController - audit with a cookie calls the controller and shows its text
+createRouteNonAdminShowsNotAllowed - GET /create as a non-admin shows "Not allowed"
+createRouteAdminShowsFormFields - GET /create as an admin shows the form with its fields
+createPostAdminRedirects - POST /create as an admin posts field values in order and 302s to /browse
+createPostNonAdminShowsNotAllowed - POST /create as a non-admin shows "Not allowed"
+editRouteAdminShowsFormFields - GET /edit as an admin shows the prefilled form
+editRouteNonAdminShowsNotAllowed - GET /edit as a non-admin shows "Not allowed"
+editPostAdminRedirects - POST /edit as an admin posts field values in order and 302s to /read
+messagesRouteListsMessages - GET /messages as a logged-in user calls listMessages and shows its text
+messagesRouteRequiresLogin - GET /messages without a cookie shows the login form and never touches the controller
+messagesReadRouteShowsMessage - GET /messages/read shows the message and marks it read
+messagesNewRouteShowsForm - GET /messages/new shows the send form with the agent dropdown
+messagesNewPostRedirects - POST /messages/new sends the message and 302s to /messages
+authedResponseReissuesCookie - an authed page re-issues the session cookie with Max-Age=1800
+searchRouteShowsForm - GET /search with no query shows the search form and never calls searchEntries
+searchRouteCallsController - GET /search with a query calls the controller and shows its text
+searchRouteRequiresLogin - GET /search without a cookie shows the login form and never touches the controller
+createRoutePrefillsMissionId - GET /create with a known missionID preselects that mission
+createRouteIgnoresUnknownMissionId - GET /create with an unknown missionID preselects nothing
+portraitUploadRedirects - POST /portraits as an admin saves the file and 302s to the agent read page
+portraitServeReturnsFile - GET /portraits/<file> returns the saved bytes with the image content type
+portraitUploadRejectsNonAdmin - POST /portraits as a non-admin shows "Not allowed"
+portraitServeRejectsBadName - GET /portraits/<bad name> returns an "Unknown page." page
+indicatorConsultedOnPageLoad - an authed browse page asks the controller about unread messages
+indicatorConsultedOnRoot - the authed main menu page asks the controller about unread messages
+readRouteShowsFoundRecord - GET /read for a found record shows the record page
+readRouteShowsNotFoundPage - GET /read for an unknown id shows the not-found text
+Notes: real WebServer on port 0, mocked ControllerInterface
+and a real SessionManager with the system clock,
+real HttpClient with redirects never. The real
+SessionManager is used so login, logout, and
+validate behave for real: a mock would not
+revoke on logout, so logoutClearsSession would
+fail. The login cookie now has Max-Age=1800.
+The old comment that the login cookie has no
+expiry attributes was wrong in HW7 and is
+corrected in the test code.
+The POST /create and POST /edit tests now post
+real field values in field order and assert the
+302 redirect and the Location header.
+Run: .\gradlew test --tests "control.WebServerControllerTest" --console=plain
