@@ -8,14 +8,18 @@ import java.util.List;
 // display, including error text. No TopSecretException escapes
 // the controller; the implementation catches it and returns
 // the message. itemType is "briefs", "agents", "facilities",
-// or "missions". Multi-line results join lines with "\n" and
-// have no trailing newline. Field order for addEntry/editEntry
-// matches the terminal prompts: briefs = missionID, title, date,
-// content; agents = facilityID, name, date_of_birth,
-// date_of_death, notes (no missionID: agents are assigned to
-// missions later through assignAgentToMission, so a new agent
-// is created with a null missionID); facilities = name,
-// abbreviation; missions = title, facilityID.
+// "missions", or "countries". Multi-line results join lines
+// with "\n" and have no trailing newline. Field order for
+// addEntry/editEntry matches the terminal prompts: briefs =
+// missionID, title, date, content; agents = facilityID,
+// name, date_of_birth, date_of_death, notes, status (no
+// missionID: agents are assigned to missions later through
+// assignAgentToMission, so a new agent is created with a null
+// missionID); facilities = name, abbreviation, countryID;
+// missions = title, facilityID, isActive, rules. The status
+// and rules fields take the enum names: "ACTIVE", "INACTIVE",
+// "DEAD", "MOSCOW", "LONDON"; isActive takes "true" or
+// "false".
 // Admin-gated methods return "Not allowed" for non-admins:
 // createUser, manageAccess, addEntry, editEntry, listUsernames
 // reviewAuditLog, assignAgentToMission.
@@ -69,6 +73,10 @@ public interface ControllerInterface {
     // HW7: web messaging centre (C's feature, B routes it)
     String listMessages(String username);
     String readMessage(String username, int messageId);
+
+    // HW8: new-message indicator (d). True when the user has
+    // at least one unread message.
+    boolean hasUnreadMessages(String username);
 
     // HW7: web sessions (D's access control, B wires it)
     String listWebSessions(String username);
