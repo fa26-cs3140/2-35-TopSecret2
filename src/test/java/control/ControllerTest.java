@@ -521,6 +521,48 @@ public class ControllerTest {
     }
 
     @Test
+    void editEntryBlankRequiredFieldReturnsDateMessage() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        assertEquals("Invalid date. Expected a valid date in YYYY-MM-DD format.", controller.editEntry("boss", "agents", 1,
+                List.of("2", "Ghost", "", "2000-01-01", "Notes", "DEAD")));
+    }
+
+    @Test
+    void editEntryBlankDodStoresNull() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        when(store.listAgents()).thenReturn(List.of(
+                new Agent(1, 2, "Ghost", "1990-01-01", null, "Notes", Agent.Statuses.DEAD)));
+        assertEquals("1 : Ghost", controller.editEntry("boss", "agents", 1,
+                List.of("2", "Ghost", "1990-01-01", "", "Notes", "DEAD")));
+        ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
+        verify(store).updateAgent(captor.capture());
+        assertNull(captor.getValue().getDate_of_death());
+    }
+
+    @Test
+    void editEntryBlankNotesStoresNull() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        when(store.listAgents()).thenReturn(List.of(
+                new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", null, Agent.Statuses.DEAD)));
+        assertEquals("1 : Ghost", controller.editEntry("boss", "agents", 1,
+                List.of("2", "Ghost", "1990-01-01", "2000-01-01", "", "DEAD")));
+        ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
+        verify(store).updateAgent(captor.capture());
+        assertNull(captor.getValue().getNotes());
+    }
+
+    @Test
+    void editEntryBlankStatusReturnsEnumMessage() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        assertEquals("No enum constant model.Agent.Statuses.", controller.editEntry("boss", "agents", 1,
+                List.of("2", "Ghost", "1990-01-01", "2000-01-01", "Notes", "")));
+    }
+
+    @Test
     void editEntryRefusesNonAdmin() {
         assertEquals("Not allowed", controller.editEntry("alice", "briefs", 1,
                 List.of("1", "Title", "2026-01-01", "Content")));
