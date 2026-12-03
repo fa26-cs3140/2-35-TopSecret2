@@ -9,6 +9,10 @@ control implements ControllerInterface
 -messages: MessageManager
 -sessions: SessionManager
 ------------------------------
-+control(users: model.UserManagerInterface, access: model.AccessControlInterface, store: model.DataStoreInterface, audit: model.AuditLogInterface, messages: MessageManager, sessions: SessionManager) [Changed]
++control(users: model.UserManagerInterface, access: model.AccessControlInterface, store: model.DataStoreInterface, audit: model.AuditLogInterface, messages: MessageManager, sessions: SessionManager)
++hasUnreadMessages(String username): boolean
 [Everything else from ControllerInterface]
 ------------------------------
+HW8 (d): hasUnreadMessages is true when the user has at least
+one unread message, false otherwise. The view calls it on
+every page load and menu display to show the indicator.
