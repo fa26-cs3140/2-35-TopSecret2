@@ -11,7 +11,7 @@ public class Mission {
      *
      * @param title
      * @param facilityID
-     */    //TODO update isActive, rulesType property
+     */
     public Mission(String title, int facilityID, boolean isActive, Rules rulesType) {
         this(-1,title,facilityID,isActive,rulesType);
     }
@@ -23,12 +23,12 @@ public class Mission {
      * @param missionID
      * @param title
      * @param facilityID
-     */    //TODO update isActive, rulesType property
+     */
     public Mission(int missionID, String title, int facilityID, boolean isActive, Rules rulesType) {
         this.missionID = missionID;
         this.title = title;
         this.facilityID = facilityID;
-        this.isActive = isActive;
+        setIsActive(isActive);
         this.rulesType = rulesType;
     }
 

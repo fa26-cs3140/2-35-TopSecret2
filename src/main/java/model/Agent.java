@@ -111,4 +111,16 @@ public class Agent {
     public String getName() {
         return name;
     }
+
+
+    public Statuses getStatus() {
+        return null;
+    }
+
+    public void setStatus(Statuses status) {
+
+    }
+
+    public enum Statuses {
+    }
 }
