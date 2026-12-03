@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -209,5 +210,30 @@ public class ControllerSQLiteDataStoreTest {
         String mission = controller.readEntry("boss", "missions", 101);
         assertTrue(mission.contains("Rules: London Rules"));
         assertTrue(mission.contains("Status: Inactive"));
+    }
+
+    @Test
+    void editEntryBlankNotesStoresNullInRealStore() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "ACTIVE"));
+        controller.editEntry("boss", "agents", 11,
+                List.of("1", "New Agent", "1990-01-01", "", "", "ACTIVE"));
+        assertNull(store.getAgentByID(11).getNotes());
+    }
+
+    @Test
+    void editEntryBlankDodStoresNullInRealStore() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "New Agent", "1990-01-01", "2000-01-01", "Notes", "DEAD"));
+        controller.editEntry("boss", "agents", 11,
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "DEAD"));
+        assertNull(store.getAgentByID(11).getDate_of_death());
+    }
+
+    @Test
+    void readEntryShowsAgentStatus() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "ACTIVE"));
+        assertTrue(controller.readEntry("boss", "agents", 11).contains("Status: Active"));
     }
 }
