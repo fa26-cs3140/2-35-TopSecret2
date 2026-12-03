@@ -1,10 +1,15 @@
 package control;
 
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -363,5 +369,181 @@ public class WebServerControllerTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
         assertTrue(response.headers().firstValue("Set-Cookie").orElse("").contains("Max-Age=1800"));
+    }
+
+    // Four PNG magic bytes: the server checks the content
+    // type, not the image, so these stand in for a file.
+    private static final byte[] PNG_BYTES = new byte[]{(byte) 0x89, 'P', 'N', 'G'};
+
+    // A multipart body with an agentID text field and one
+    // portrait file part, for the upload tests.
+    private byte[] multipartBody(String boundary, byte[] fileBytes) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"agentID\"\r\n\r\n2\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"portrait\"; filename=\"face.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(fileBytes);
+        out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return out.toByteArray();
+    }
+
+    @Test
+    void searchRouteShowsForm() throws Exception {
+        String cookie = loginAndGetCookie();
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/search"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("<form"));
+        verify(controller).hasUnreadMessages("alice");
+        verify(controller, never()).searchEntries(anyString(), anyString());
+    }
+
+    @Test
+    void searchRouteCallsController() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.searchEntries("alice", "Ghost")).thenReturn("briefs 1 : Ghost story");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/search?q=Ghost"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("briefs 1 : Ghost story"));
+        verify(controller).searchEntries("alice", "Ghost");
+    }
+
+    @Test
+    void searchRouteRequiresLogin() throws Exception {
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/search?q=Ghost")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertTrue(response.body().contains("<form"));
+        verifyNoInteractions(controller);
+    }
+
+    @Test
+    void createRoutePrefillsMissionId() throws Exception {
+        String cookie = loginAsBossAndGetCookie();
+        when(controller.getFormFields("boss", "briefs", 0)).thenReturn(List.of(
+                new ControllerInterface.FormField("missionID", "Mission ID", "", "number", List.of("1 : Op")),
+                new ControllerInterface.FormField("title", "Brief title", "", "text", List.of()),
+                new ControllerInterface.FormField("date", "Date", "", "date", List.of()),
+                new ControllerInterface.FormField("content", "Brief content", "", "text", List.of())));
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/create?type=briefs&missionID=1"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("<option value=\"1\" selected>Op</option>"));
+        verify(controller).getFormFields("boss", "briefs", 0);
+    }
+
+    @Test
+    void createRouteIgnoresUnknownMissionId() throws Exception {
+        String cookie = loginAsBossAndGetCookie();
+        when(controller.getFormFields("boss", "briefs", 0)).thenReturn(List.of(
+                new ControllerInterface.FormField("missionID", "Mission ID", "", "number", List.of("1 : Op")),
+                new ControllerInterface.FormField("title", "Brief title", "", "text", List.of()),
+                new ControllerInterface.FormField("date", "Date", "", "date", List.of()),
+                new ControllerInterface.FormField("content", "Brief content", "", "text", List.of())));
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/create?type=briefs&missionID=99"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("<option value=\"1\">Op</option>"));
+        verify(controller).getFormFields("boss", "briefs", 0);
+    }
+
+    @Test
+    void portraitUploadRedirects() throws Exception {
+        String cookie = loginAsBossAndGetCookie();
+        when(controller.isAdmin("boss")).thenReturn(true);
+        String boundary = "----TestBoundary";
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(base + "/portraits"))
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .header("Cookie", cookie)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(multipartBody(boundary, PNG_BYTES)))
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(302, response.statusCode());
+            assertEquals("/read?type=agents&id=2", response.headers().firstValue("Location").orElse(""));
+        } finally {
+            Files.deleteIfExists(Path.of("portraits", "2.png"));
+        }
+    }
+
+    @Test
+    void portraitServeReturnsFile() throws Exception {
+        String cookie = loginAndGetCookie();
+        Files.createDirectories(Path.of("portraits"));
+        try {
+            Files.write(Path.of("portraits", "2.png"), PNG_BYTES);
+            HttpResponse<byte[]> response = client.send(
+                    HttpRequest.newBuilder().uri(URI.create(base + "/portraits/2.png"))
+                            .header("Cookie", cookie).GET().build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode());
+            assertEquals("image/png", response.headers().firstValue("Content-Type").orElse(""));
+            assertTrue(Arrays.equals(PNG_BYTES, response.body()));
+        } finally {
+            Files.deleteIfExists(Path.of("portraits", "2.png"));
+        }
+    }
+
+    @Test
+    void portraitUploadRejectsNonAdmin() throws Exception {
+        String cookie = loginAndGetCookie();
+        String boundary = "----TestBoundary";
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(base + "/portraits"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("Cookie", cookie)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(multipartBody(boundary, PNG_BYTES)))
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Not allowed"));
+    }
+
+    @Test
+    void portraitServeRejectsBadName() throws Exception {
+        String cookie = loginAndGetCookie();
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/portraits/evil.txt"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Unknown page."));
+    }
+
+    @Test
+    void indicatorConsultedOnPageLoad() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.hasUnreadMessages("alice")).thenReturn(true);
+        when(controller.listEntries("alice", "briefs")).thenReturn("1 : Title");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/browse?type=briefs"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("1 : Title"));
+        verify(controller).hasUnreadMessages("alice");
+    }
+
+    @Test
+    void indicatorConsultedOnRoot() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.hasUnreadMessages("alice")).thenReturn(true);
+        when(controller.showMainMenu("alice")).thenReturn("1. Browse briefs\nEnter an option number:");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("1. Browse briefs"));
+        verify(controller).hasUnreadMessages("alice");
     }
 }
