@@ -546,4 +546,30 @@ public class WebServerControllerTest {
         assertTrue(response.body().contains("1. Browse briefs"));
         verify(controller).hasUnreadMessages("alice");
     }
+
+    @Test
+    void readRouteShowsFoundRecord() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.readEntry("alice", "missions", 1)).thenReturn("Title: Op\nStatus: Active");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/read?type=missions&id=1"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Title: Op"));
+        verify(controller).readEntry("alice", "missions", 1);
+    }
+
+    @Test
+    void readRouteShowsNotFoundPage() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.readEntry("alice", "missions", 99)).thenReturn("No mission found with this id");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/read?type=missions&id=99"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("No mission found with this id"));
+        verify(controller).readEntry("alice", "missions", 99);
+    }
 }
