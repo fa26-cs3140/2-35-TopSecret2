@@ -260,15 +260,18 @@ public class Controller implements ControllerInterface {
                 audit(username, LoggedAction.READ, itemType + " " + id);
                 Facility facility = store.getFacility(requested.getFacilityID());
                 List<Mission> missions = store.listMissionsForAgent(id);
+                List<Mission> history = store.listMissionHistoryForAgent(id);
 
                 return "Name: " + requested.getName()
                         + "\nDoB: " + requested.getDate_of_birth()
                         + "\nDoDeath: " + requested.getDate_of_death()
                         + "\nNotes: " + requested.getNotes()
+                        + "\nStatus: " + statusLabel(requested.getStatus())
                         + "\n\nFacility: "
                         + (facility == null ? "None" :
                         facility.getFacilityID() + " : " + facility.getName())
-                        + "\n\nMissions:\n" + formatMissions(missions);
+                        + "\n\nMissions:\n" + formatMissions(missions)
+                        + "\n\nHistory:\n" + formatMissions(history);
             }
             case "facilities": {
                 Facility requested = store.getFacility(id);
@@ -300,6 +303,8 @@ public class Controller implements ControllerInterface {
                 return "Title: " + requested.getTitle()
                         + "\nFacility: " + (facility == null ? "None" :
                         facility.getFacilityID() + " : " + facility.getName())
+                        + "\nRules: " + rulesLabel(requested.getRulesType())
+                        + "\nStatus: " + (requested.isActive() ? "Active" : "Inactive")
                         + "\n\nAgents:\n" + formatAgents(agents)
                         + "\n\nBriefs:\n" + formatBriefs(briefs);
             }
@@ -335,10 +340,15 @@ public class Controller implements ControllerInterface {
                     break;
                 }
                 case "agents": {
-                    if (fields.size() < 5) {
+                    if (fields.size() < 6) {
                         return "Not enough fields";
                     }
-                    Agent added = store.addAgent(new Agent(Integer.parseInt(fields.get(0)), fields.get(1), fields.get(2), fields.get(3), fields.get(4)));
+                    // A blank date of death is no date of death:
+                    // the Agent constructor rejects "" as a date,
+                    // and a null death date is what lets a living
+                    // agent be ACTIVE.
+                    String death = fields.get(3) == null || fields.get(3).isBlank() ? null : fields.get(3);
+                    Agent added = store.addAgent(new Agent(Integer.parseInt(fields.get(0)), fields.get(1), fields.get(2), death, fields.get(4), Agent.Statuses.valueOf(fields.get(5))));
                     audit(username, LoggedAction.CREATE, "agents " + added.getAgentID());
                     break;
                 }
@@ -353,10 +363,10 @@ public class Controller implements ControllerInterface {
                     break;
                 }
                 case "missions": {
-                    if (fields.size() < 2) {
+                    if (fields.size() < 4) {
                         return "Not enough fields";
                     }
-                    Mission added = store.addMission(new Mission(fields.get(0), Integer.parseInt(fields.get(1))));
+                    Mission added = store.addMission(new Mission(fields.get(0), Integer.parseInt(fields.get(1)), Boolean.parseBoolean(fields.get(2)), Mission.Rules.valueOf(fields.get(3))));
                     audit(username, LoggedAction.CREATE, "missions " + added.getMissionID());
                     break;
                 }
@@ -401,14 +411,14 @@ public class Controller implements ControllerInterface {
                     break;
                 }
                 case "agents": {
-                    if (fields.size() < 5) {
+                    if (fields.size() < 6) {
                         return "Not enough fields";
                     }
                     Agent existing = store.getAgentByID(id);
                     if (existing == null) {
                         return "No agent found with this id";
                     }
-                    store.updateAgent(new Agent(id, Integer.parseInt(fields.get(0)), fields.get(1), fields.get(2), fields.get(3), fields.get(4)));
+                    store.updateAgent(new Agent(id, Integer.parseInt(fields.get(0)), fields.get(1), fields.get(2), fields.get(3), fields.get(4), Agent.Statuses.valueOf(fields.get(5))));
                     break;
                 }
                 case "facilities": {
@@ -423,13 +433,13 @@ public class Controller implements ControllerInterface {
                     break;
                 }
                 case "missions": {
-                    if (fields.size() < 2) {
+                    if (fields.size() < 4) {
                         return "Not enough fields";
                     }
                     if (store.getMission(id) == null) {
                         return "No mission found with this id";
                     }
-                    store.updateMission(new Mission(id, fields.get(0), Integer.parseInt(fields.get(1))));
+                    store.updateMission(new Mission(id, fields.get(0), Integer.parseInt(fields.get(1)), Boolean.parseBoolean(fields.get(2)), Mission.Rules.valueOf(fields.get(3))));
                     break;
                 }
                 case "countries": {
@@ -584,7 +594,8 @@ public class Controller implements ControllerInterface {
                         new FormField("name", "Agent name", agent == null ? "" : agent.getName(), "text", List.of()),
                         new FormField("date_of_birth", "Date of birth", agent == null ? "" : agent.getDate_of_birth(), "date", List.of()),
                         new FormField("date_of_death", "Date of death", agent == null ? "" : agent.getDate_of_death(), "date", List.of()),
-                        new FormField("notes", "Notes", agent == null ? "" : agent.getNotes(), "text", List.of()));
+                        new FormField("notes", "Notes", agent == null ? "" : agent.getNotes(), "text", List.of()),
+                        new FormField("status", "Agent status", agent == null || agent.getStatus() == null ? "" : agent.getStatus().name(), "text", List.of("ACTIVE : Active", "INACTIVE : Inactive", "DEAD : Dead")));
             }
             case "facilities": {
                 Facility facility = id == 0 ? null : store.getFacility(id);
@@ -611,7 +622,9 @@ public class Controller implements ControllerInterface {
                 }
                 return List.of(
                         new FormField("title", "Mission title", mission == null ? "" : mission.getTitle(), "text", List.of()),
-                        new FormField("facilityID", "Facility ID", mission == null ? "" : String.valueOf(mission.getFacilityID()), "number", facilityOptions));
+                        new FormField("facilityID", "Facility ID", mission == null ? "" : String.valueOf(mission.getFacilityID()), "number", facilityOptions),
+                        new FormField("isActive", "Mission status", mission == null ? "" : String.valueOf(mission.isActive()), "text", List.of("true : Active", "false : Inactive")),
+                        new FormField("rules", "Mission rules", mission == null || mission.getRulesType() == null ? "" : mission.getRulesType().name(), "text", List.of("MOSCOW : Moscow Rules", "LONDON : London Rules")));
             }
             case "countries": {
                 Country country = id == 0 ? null : store.getCountry(id);
@@ -716,10 +729,26 @@ public class Controller implements ControllerInterface {
         return "No message found with this id";
     }
 
-    // HW8 (d): stub for the second push; the unread check
-    // lands with the implementation.
+    // HW8 (d): true when the user has at least one unread
+    // message. No matching agent, no messages, or a store
+    // failure all mean false, never an exception.
     @Override
     public boolean hasUnreadMessages(String username) {
+        Agent self = findAgentByName(username);
+        if (self == null) {
+            return false;
+        }
+        List<Message> found;
+        try {
+            found = messages.retrieveMessages(self);
+        } catch (TopSecretException e) {
+            return false;
+        }
+        for (Message m : found) {
+            if (!m.isRead()) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -746,6 +775,30 @@ public class Controller implements ControllerInterface {
         return listWebSessions(username);
     }
 
+
+    // Display labels for the HW8 enums. A null status or
+    // rules value (an old row, or a dead agent before the
+    // setStatus fix) shows as "None", never a crash.
+    private String rulesLabel(Mission.Rules rules) {
+        if (rules == null) {
+            return "None";
+        }
+        return rules == Mission.Rules.MOSCOW ? "Moscow Rules" : "London Rules";
+    }
+
+    private String statusLabel(Agent.Statuses status) {
+        if (status == null) {
+            return "None";
+        }
+        switch (status) {
+            case ACTIVE:
+                return "Active";
+            case INACTIVE:
+                return "Inactive";
+            default:
+                return "Dead";
+        }
+    }
 
     private String formatAgents(List<Agent> agents) {
         List<String> lines = new ArrayList<>();
