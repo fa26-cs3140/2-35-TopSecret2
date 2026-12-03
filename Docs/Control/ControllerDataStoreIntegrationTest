@@ -20,6 +20,9 @@ ControllerSQLiteDataStoreIntegrationTest.assignAgentToMissionRejectsDeadAgent - 
 ControllerSQLiteDataStoreIntegrationTest.editEntryFlipsAgentInactiveClearsAssignments - flipping an agent to Inactive clears its assignments
 ControllerSQLiteDataStoreIntegrationTest.readEntryShowsAgentHistory - agent read shows past missions under History
 ControllerSQLiteDataStoreIntegrationTest.readEntryShowsMissionRulesAndStatus - mission read shows Rules and Status
+ControllerSQLiteDataStoreIntegrationTest.editEntryBlankNotesStoresNullInRealStore - blank notes store null in the store
+ControllerSQLiteDataStoreIntegrationTest.editEntryBlankDodStoresNullInRealStore - a blank date of death stores null in the store
+ControllerSQLiteDataStoreIntegrationTest.readEntryShowsAgentStatus - agent read shows Status
 Notes: real SQLiteDataStore on a test database behind the full
 Controller; users, access, audit, and messages stay mocked.
 The test database seeds the dataset TSVs (6 facilities, 100
