@@ -47,3 +47,18 @@ Scenario: readMessageTest1 | Verify marking a message as read and updating it in
 GIVEN an unread message
 WHEN readMessage is called for the message
 THEN the data store receives an updated message with the same ID, sender, recipient, and content, and its read status is true
+
+Scenario: readMessageTest2 | Verify marking a message as read and updating it in the data store, with a message addressed to an agent with irregular string fields.
+GIVEN an unread message addressed to an agent with irregular string fields
+WHEN readMessage is called for the message
+THEN the data store receives an updated message with the same ID, sender, recipient, and content, and its read status is true
+
+Scenario: creationThrowsWhenStoreRejectsMessage | Verify message creation fails when the data store rejects the message.
+GIVEN a user, an agent, and a data store that rejects the message
+WHEN createMessage is called
+THEN a TopSecretException is thrown with the store's message
+
+Scenario: retrievalThrowsWhenStoreFails | Verify message retrieval fails when the data store fails.
+GIVEN an agent and a data store that fails when listing messages
+WHEN retrieveMessages is called for the agent
+THEN a TopSecretException is thrown with the store's message
