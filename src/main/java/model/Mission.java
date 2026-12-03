@@ -40,6 +40,21 @@ public class Mission {
         return this.facilityID;
     }
 
+    public boolean isActive(){
+        return false;
+    }
+
+
+    public Rules getRules() {
+        return null;
+    }
+
+    public enum Rules {
+    }
+
+
+
+
 
 
 }
