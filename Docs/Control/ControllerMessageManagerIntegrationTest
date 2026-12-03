@@ -11,6 +11,10 @@ ControllerMessageManagerIntegrationTest.hasUnreadMessagesTrueAfterSend - a sent 
 ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseAfterRead - reading the message clears the unread flag
 ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseWhenNone - no messages means false
 ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseForUnknownUser - an unknown user means false
+ControllerMessageManagerIntegrationTest.readMessageChangesReadStatus - reading a message marks it read in the store
+ControllerMessageManagerIntegrationTest.hasUnreadMessagesTrueWhenOneOfTwoUnread - reading one of two messages still leaves unread
+ControllerMessageManagerIntegrationTest.readMessageReturnsNotFoundForUnknownId - an unknown message id reports not found
+ControllerMessageManagerIntegrationTest.viewMessagesShowsOnlyOwnMessages - a user sees only their own messages
 Notes: real MessageManager over a real SQLiteDataStore on a
 test database behind the full Controller; users, access, and
 audit stay mocked. The manager's user side stays mocked; it
