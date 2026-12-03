@@ -294,6 +294,18 @@ public class WebServer {
         sendPage(exchange, wrapText("Browse: " + type, controller.listEntries(username, type), hasUnread), token);
     }
 
+    // The controller's not-found answers for a read: "Invalid
+    // option" and the "No ... found with this id" lines. Any
+    // other text is a record, even one that starts with "No ".
+    private boolean isReadNotFound(String text) {
+        return text.equals("Invalid option")
+                || text.startsWith("No brief found")
+                || text.startsWith("No agent found")
+                || text.startsWith("No facility found")
+                || text.startsWith("No mission found")
+                || text.startsWith("No country found");
+    }
+
     // Read: one full record.
     private void handleRead(HttpExchange exchange) throws IOException {
         String token = sessionToken(exchange);
@@ -313,7 +325,7 @@ public class WebServer {
             return;
         }
         String text = controller.readEntry(username, type, id);
-        boolean found = !text.startsWith("No ") && !text.equals("Invalid option");
+        boolean found = !isReadNotFound(text);
         String page = found ? view.readView(type, id, text, hasUnread) : wrapText("Read: " + type, text, hasUnread);
         sendPage(exchange, page, token);
     }
