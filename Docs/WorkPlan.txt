@@ -1,29 +1,47 @@
-Due by Class 11/12:
-Proposed interfaces
-Proposed Changes
+Due EOD 12/3
+-Docs: UML, interface, and test docs
+-Tests: unit and integration test code, written against the final implementation
+-Stubs: new methods stubbed out
 
-Due by EOD Friday, 11/13
-Update Docs
-Interfaces
-stubbed out classes
-Tests (blackbox)
+Due EOD 12/5
+-Implemented code
 
-Due by beginning of class 11/17
-Completed Code
+Due 12/6
+-Backlog fixes
+-Updated tests, revised against the implemented code
 
-Due by EOD 11/19
-Finish any code needed
-Update tests for whitebox testing
-Run through the full system
+Submit 12/7
+-Final submission
 
+Group tasks:
+Sebastian - control: Controller, ControllerInterface, WebServer, and the control tests
+Eltav - model: DataStoreInterface, SQLiteDataStore, Mission, Agent, the dataset TSVs, and the model tests
+Srikar - view: TerminalView, WebView, HTMLUtils, and the view tests
+Jaime - misc, and tasks (e) and (f) end to end: audit filter and sort, JSON download of a mission's briefs, plus docs, coverage, and the system tests
 
+Eltav to build (model):
+-DB columns and TSV seeds for mission isActive and rules, agent status. Defaults: active, MOSCOW, ACTIVE, or DEAD where a date of death is set.
+-DataStoreInterface.listMissionHistoryForAgent(int agentID): every mission ever assigned to the agent, current and past. listMissionsForAgent stays current assignments only.
+-Assign guard in assignAgentToMission: inactive mission throws "Mission is not active.", inactive agent throws "Agent is not active.", dead agent throws "Agent is dead."
+-Flip clears in updateAgent: an agent flipped to Inactive or Dead loses its current assignments. History survives.
+-Fix Agent.setStatus: DEAD with a date of death set must stick. The tests assume it.
 
-Model goals (for 11/20):
-Add countries to facilities
-Add read status for messages
-Test coverage
-Update ERD with changes
-Get agent by Name
-Get user by Name
-Better data validation
+Srikar to build (view):
+-WebView.generateHTML(String title, String text, boolean hasUnread), WebView.readView(String type, int id, String record, boolean hasUnread), HTMLUtils.createPage(String title, String body, boolean hasUnread). The nav shows the new-message indicator when true.
+-Terminal menu shows the indicator on the next menu display, from controller.hasUnreadMessages.
+-Terminal prompts for the new fields: mission isActive "true"/"false", rules "MOSCOW"/"LONDON", agent status "ACTIVE"/"INACTIVE"/"DEAD".
+-Mission read page: an add-brief link to /create?type=briefs&missionID=<id>.
+-Portrait upload form: POST /portraits, multipart, fields agentID and portrait. Agent read page shows the portrait from portraits/<agentID>.<ext> when one exists.
+-Terminal search menu option: Sebastian adds the menu line, Srikar adds the case. Exit renumbering to agree at check-in.
 
+Jaime to build (misc, e, f):
+-(e) audit filter by user and sort by date, ascending and descending, end to end.
+-(f) JSON download of a mission's briefs, using org.json 20260814. Add implementation("org.json:json:20260814") to build.gradle.kts.
+-Docs, 100% method coverage, and each member's system test.
+
+Sebastian to build (control):
+-Controller.hasUnreadMessages(String username): true when the user has an unread message.
+-Form fields: mission rules and status, agent status. addEntry and editEntry parse them.
+-Mission and agent read text shows rules, status, and the agent's mission history.
+-Web routes: GET /search, POST /portraits upload and GET /portraits/<file> serving. GET /create?type=briefs&missionID=<id> prefills the mission.
+-Web pages pass the unread flag to the view on every authed page load.
