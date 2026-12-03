@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -224,7 +225,7 @@ public class ControllerTest {
     @Test
     void listEntriesListsAgents() {
         when(store.listAgents()).thenReturn(List.of(
-                new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes")));
+                new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD)));
         assertEquals("1 : Ghost", controller.listEntries("alice", "agents"));
     }
 
@@ -236,7 +237,7 @@ public class ControllerTest {
 
     @Test
     void listEntriesListsMissions() {
-        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2)));
+        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW)));
         assertEquals("1 : Op", controller.listEntries("alice", "missions"));
     }
 
@@ -260,7 +261,7 @@ public class ControllerTest {
 
     @Test
     void readEntryPrintsMission() {
-        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2));
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW));
         assertTrue(controller.readEntry("alice", "missions", 1).startsWith("Title: Op"));
     }
 
@@ -278,6 +279,25 @@ public class ControllerTest {
     @Test
     void readEntryRejectsBadType() {
         assertEquals("Invalid option", controller.readEntry("alice", "bogus", 1));
+    }
+
+    @Test
+    void readEntryShowsMissionRulesAndStatus() {
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, false, Mission.Rules.LONDON));
+        String text = controller.readEntry("alice", "missions", 1);
+        assertTrue(text.contains("Rules: London Rules"));
+        assertTrue(text.contains("Status: Inactive"));
+    }
+
+    @Test
+    void readEntryShowsAgentStatusAndHistory() {
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        when(store.listMissionHistoryForAgent(1)).thenReturn(List.of(
+                new Mission(2, "Op", 2, true, Mission.Rules.MOSCOW)));
+        String text = controller.readEntry("alice", "agents", 1);
+        assertTrue(text.contains("Status: Dead"));
+        assertTrue(text.contains("History:"));
+        assertTrue(text.contains("2 : Op"));
     }
 
     @Test
@@ -302,27 +322,73 @@ public class ControllerTest {
     void addEntryAddsAgentWithoutMission() {
         when(access.isAdmin("boss")).thenReturn(true);
         when(store.addAgent(any(Agent.class))).thenReturn(
-                new Agent(9, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes"));
+                new Agent(9, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
         when(store.listAgents()).thenReturn(List.of(
-                new Agent(9, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes")));
+                new Agent(9, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD)));
         assertEquals("9 : Ghost", controller.addEntry("boss", "agents",
-                List.of("2", "Ghost", "1990-01-01", "2000-01-01", "Notes")));
+                List.of("2", "Ghost", "1990-01-01", "2000-01-01", "Notes", "DEAD")));
         ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
         verify(store).addAgent(captor.capture());
         assertEquals(2, captor.getValue().getFacilityID());
         assertEquals("Ghost", captor.getValue().getName());
+        assertEquals(Agent.Statuses.DEAD, captor.getValue().getStatus());
     }
 
     @Test
     void addEntryAddsMission() {
         when(access.isAdmin("boss")).thenReturn(true);
-        when(store.addMission(any(Mission.class))).thenReturn(new Mission(3, "Op", 2));
-        when(store.listMissions()).thenReturn(List.of(new Mission(3, "Op", 2)));
-        assertEquals("3 : Op", controller.addEntry("boss", "missions", List.of("Op", "2")));
+        when(store.addMission(any(Mission.class))).thenReturn(new Mission(3, "Op", 2, true, Mission.Rules.MOSCOW));
+        when(store.listMissions()).thenReturn(List.of(new Mission(3, "Op", 2, true, Mission.Rules.MOSCOW)));
+        assertEquals("3 : Op", controller.addEntry("boss", "missions", List.of("Op", "2", "true", "MOSCOW")));
         ArgumentCaptor<Mission> captor = ArgumentCaptor.forClass(Mission.class);
         verify(store).addMission(captor.capture());
         assertEquals("Op", captor.getValue().getTitle());
         assertEquals(2, captor.getValue().getFacilityID());
+        assertTrue(captor.getValue().isActive());
+        assertEquals(Mission.Rules.MOSCOW, captor.getValue().getRulesType());
+    }
+
+    @Test
+    void addEntryAddsMissionInactiveLondon() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.addMission(any(Mission.class))).thenReturn(new Mission(3, "Op2", 2, false, Mission.Rules.LONDON));
+        when(store.listMissions()).thenReturn(List.of(new Mission(3, "Op2", 2, false, Mission.Rules.LONDON)));
+        assertEquals("3 : Op2", controller.addEntry("boss", "missions", List.of("Op2", "2", "false", "LONDON")));
+        ArgumentCaptor<Mission> captor = ArgumentCaptor.forClass(Mission.class);
+        verify(store).addMission(captor.capture());
+        assertEquals("Op2", captor.getValue().getTitle());
+        assertEquals(2, captor.getValue().getFacilityID());
+        assertFalse(captor.getValue().isActive());
+        assertEquals(Mission.Rules.LONDON, captor.getValue().getRulesType());
+    }
+
+    @Test
+    void addEntryAddsAgentActiveNoDeath() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.addAgent(any(Agent.class))).thenReturn(
+                new Agent(9, 2, "New", "1990-01-01", null, "Notes", Agent.Statuses.ACTIVE));
+        when(store.listAgents()).thenReturn(List.of(
+                new Agent(9, 2, "New", "1990-01-01", null, "Notes", Agent.Statuses.ACTIVE)));
+        assertEquals("9 : New", controller.addEntry("boss", "agents",
+                List.of("2", "New", "1990-01-01", "", "Notes", "ACTIVE")));
+        ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
+        verify(store).addAgent(captor.capture());
+        assertNull(captor.getValue().getDate_of_death());
+        assertEquals(Agent.Statuses.ACTIVE, captor.getValue().getStatus());
+    }
+
+    @Test
+    void addEntryAddsAgentBadStatus() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        assertEquals("No enum constant model.Agent.Statuses.BOGUS", controller.addEntry("boss", "agents",
+                List.of("2", "Ghost", "1990-01-01", "2000-01-01", "Notes", "BOGUS")));
+    }
+
+    @Test
+    void addEntryAddsMissionBadRules() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        assertEquals("No enum constant model.Mission.Rules.PARIS", controller.addEntry("boss", "missions",
+                List.of("Op", "2", "true", "PARIS")));
     }
 
     @Test
@@ -413,15 +479,45 @@ public class ControllerTest {
     @Test
     void editEntryKeepsAgentMission() {
         when(access.isAdmin("boss")).thenReturn(true);
-        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes"));
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
         when(store.listAgents()).thenReturn(List.of(
-                new Agent(1, 3, "Ghost2", "1990-01-01", "2000-01-01", "Notes2")));
+                new Agent(1, 3, "Ghost2", "1990-01-01", "2000-01-01", "Notes2", Agent.Statuses.DEAD)));
         assertEquals("1 : Ghost2", controller.editEntry("boss", "agents", 1,
-                List.of("3", "Ghost2", "1990-01-01", "2000-01-01", "Notes2")));
+                List.of("3", "Ghost2", "1990-01-01", "2000-01-01", "Notes2", "DEAD")));
         ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
         verify(store).updateAgent(captor.capture());
         assertEquals(1, captor.getValue().getAgentID());
         assertEquals(3, captor.getValue().getFacilityID());
+        assertEquals(Agent.Statuses.DEAD, captor.getValue().getStatus());
+    }
+
+    @Test
+    void editEntryEditsMission() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW));
+        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2, false, Mission.Rules.LONDON)));
+        assertEquals("1 : Op", controller.editEntry("boss", "missions", 1,
+                List.of("Op", "2", "false", "LONDON")));
+        ArgumentCaptor<Mission> captor = ArgumentCaptor.forClass(Mission.class);
+        verify(store).updateMission(captor.capture());
+        assertEquals("Op", captor.getValue().getTitle());
+        assertEquals(2, captor.getValue().getFacilityID());
+        assertFalse(captor.getValue().isActive());
+        assertEquals(Mission.Rules.LONDON, captor.getValue().getRulesType());
+    }
+
+    @Test
+    void editEntryEditsAgentStatus() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", null, "Notes", Agent.Statuses.ACTIVE));
+        when(store.listAgents()).thenReturn(List.of(
+                new Agent(1, 2, "Ghost", "1990-01-01", null, "Notes", Agent.Statuses.INACTIVE)));
+        assertEquals("1 : Ghost", controller.editEntry("boss", "agents", 1,
+                List.of("2", "Ghost", "1990-01-01", "", "Notes", "INACTIVE")));
+        ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
+        verify(store).updateAgent(captor.capture());
+        assertEquals(Agent.Statuses.INACTIVE, captor.getValue().getStatus());
+        assertNull(captor.getValue().getDate_of_death());
     }
 
     @Test
@@ -540,8 +636,32 @@ public class ControllerTest {
     }
 
     @Test
+    void assignAgentToMissionRejectsInactiveMission() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        doThrow(new IllegalArgumentException("Mission is not active."))
+                .when(store).assignAgentToMission(1, 2);
+        assertEquals("Mission is not active.", controller.assignAgentToMission("boss", 1, 2));
+    }
+
+    @Test
+    void assignAgentToMissionRejectsInactiveAgent() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        doThrow(new IllegalArgumentException("Agent is not active."))
+                .when(store).assignAgentToMission(1, 2);
+        assertEquals("Agent is not active.", controller.assignAgentToMission("boss", 1, 2));
+    }
+
+    @Test
+    void assignAgentToMissionRejectsDeadAgent() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        doThrow(new IllegalArgumentException("Agent is dead."))
+                .when(store).assignAgentToMission(1, 2);
+        assertEquals("Agent is dead.", controller.assignAgentToMission("boss", 1, 2));
+    }
+
+    @Test
     void sendMessageFindsAgentCaseInsensitively() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(users.getUserByUsername("alice")).thenReturn(new User(1, "alice"));
         assertEquals("Message sent to Ghost", controller.sendMessage("alice", "ghost", "Hello"));
@@ -557,7 +677,7 @@ public class ControllerTest {
 
     @Test
     void viewMessagesShowsOwnMessages() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
                 new Message(new User(1, "ghost"), ghost, "Hello"),
@@ -572,7 +692,7 @@ public class ControllerTest {
 
     @Test
     void viewMessagesEmptyListIsEmpty() {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         assertEquals("No messages", controller.viewMessages("ghost"));
     }
@@ -582,7 +702,7 @@ public class ControllerTest {
     @Test
     void getFormFieldsReturnsNewBriefFields() {
         when(access.isAdmin("boss")).thenReturn(true);
-        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2)));
+        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW)));
         List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "briefs", 0);
         assertEquals(4, fields.size());
         assertEquals("missionID", fields.get(0).field());
@@ -597,7 +717,7 @@ public class ControllerTest {
     void getFormFieldsReturnsEditBriefFields() {
         when(access.isAdmin("boss")).thenReturn(true);
         when(store.getBrief(1)).thenReturn(new Brief(1, 1, "Title", "2026-01-01", "Content"));
-        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2)));
+        when(store.listMissions()).thenReturn(List.of(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW)));
         List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "briefs", 1);
         assertEquals("1", fields.get(0).value());
         assertEquals("Title", fields.get(1).value());
@@ -610,9 +730,12 @@ public class ControllerTest {
         when(access.isAdmin("boss")).thenReturn(true);
         when(store.listFacilities()).thenReturn(List.of(new Facility(2, "HQ", "H", 1)));
         List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "agents", 0);
-        assertEquals(5, fields.size());
+        assertEquals(6, fields.size());
         assertEquals(List.of("2 : HQ"), fields.get(0).options());
         assertEquals("date_of_birth", fields.get(2).field());
+        assertEquals("status", fields.get(5).field());
+        assertEquals(List.of("ACTIVE : Active", "INACTIVE : Inactive", "DEAD : Dead"), fields.get(5).options());
+        assertEquals("", fields.get(5).value());
     }
 
     @Test
@@ -631,8 +754,45 @@ public class ControllerTest {
         when(access.isAdmin("boss")).thenReturn(true);
         when(store.listFacilities()).thenReturn(List.of(new Facility(2, "HQ", "H", 1)));
         List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "missions", 0);
-        assertEquals(2, fields.size());
+        assertEquals(4, fields.size());
         assertEquals(List.of("2 : HQ"), fields.get(1).options());
+        assertEquals("isActive", fields.get(2).field());
+        assertEquals(List.of("true : Active", "false : Inactive"), fields.get(2).options());
+        assertEquals("", fields.get(2).value());
+        assertEquals("rules", fields.get(3).field());
+        assertEquals(List.of("MOSCOW : Moscow Rules", "LONDON : London Rules"), fields.get(3).options());
+        assertEquals("", fields.get(3).value());
+    }
+
+    @Test
+    void getFormFieldsReturnsEditAgentFields() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
+        when(store.listFacilities()).thenReturn(List.of(new Facility(2, "HQ", "H", 1)));
+        List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "agents", 1);
+        assertEquals(6, fields.size());
+        assertEquals("2", fields.get(0).value());
+        assertEquals("Ghost", fields.get(1).value());
+        assertEquals("1990-01-01", fields.get(2).value());
+        assertEquals("2000-01-01", fields.get(3).value());
+        assertEquals("Notes", fields.get(4).value());
+        assertEquals("DEAD", fields.get(5).value());
+        assertEquals(List.of("ACTIVE : Active", "INACTIVE : Inactive", "DEAD : Dead"), fields.get(5).options());
+    }
+
+    @Test
+    void getFormFieldsReturnsEditMissionFields() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, false, Mission.Rules.LONDON));
+        when(store.listFacilities()).thenReturn(List.of(new Facility(2, "HQ", "H", 1)));
+        List<ControllerInterface.FormField> fields = controller.getFormFields("boss", "missions", 1);
+        assertEquals(4, fields.size());
+        assertEquals("Op", fields.get(0).value());
+        assertEquals("2", fields.get(1).value());
+        assertEquals("false", fields.get(2).value());
+        assertEquals(List.of("true : Active", "false : Inactive"), fields.get(2).options());
+        assertEquals("LONDON", fields.get(3).value());
+        assertEquals(List.of("MOSCOW : Moscow Rules", "LONDON : London Rules"), fields.get(3).options());
     }
 
     @Test
@@ -688,14 +848,14 @@ public class ControllerTest {
     @Test
     void searchEntriesIsCaseInsensitive() {
         when(store.listAgents()).thenReturn(List.of(
-                new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes")));
+                new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD)));
         assertEquals("agents 1 : Ghost", controller.searchEntries("alice", "ghost"));
     }
 
     @Test
     void searchEntriesFindsAcrossTypes() {
         when(store.listBriefs()).thenReturn(List.of(new Brief(1, 1, "Ghost story", "2026-01-01", "Content")));
-        when(store.listAgents()).thenReturn(List.of(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes")));
+        when(store.listAgents()).thenReturn(List.of(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD)));
         assertEquals("briefs 1 : Ghost story\nagents 1 : Ghost", controller.searchEntries("alice", "ghost"));
     }
 
@@ -711,7 +871,7 @@ public class ControllerTest {
 
     @Test
     void listMessagesShowsOwnMessages() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
                 new Message(3, new User(1, "boss"), ghost, "Hello", false),
@@ -726,14 +886,14 @@ public class ControllerTest {
 
     @Test
     void listMessagesEmptyListIsEmpty() {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         assertEquals("No messages", controller.listMessages("ghost"));
     }
 
     @Test
     void listMessagesReturnsExceptionMessage() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenThrow(new TopSecretException("store down"));
         assertEquals("store down", controller.listMessages("ghost"));
@@ -741,7 +901,7 @@ public class ControllerTest {
 
     @Test
     void readMessageMarksFoundMessageRead() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         Message hello = new Message(3, new User(1, "boss"), ghost, "Hello", false);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(hello));
@@ -751,7 +911,7 @@ public class ControllerTest {
 
     @Test
     void readMessageUnknownIdReturnsNotFound() throws TopSecretException{
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes");
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
         when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of());
         assertEquals("No message found with this id", controller.readMessage("ghost", 3));
@@ -760,6 +920,47 @@ public class ControllerTest {
     @Test
     void readMessageUnknownUserReturnsNotFound() {
         assertEquals("No message found with this id", controller.readMessage("ghost", 1));
+    }
+
+    @Test
+    void hasUnreadMessagesTrueWhenUnread() throws TopSecretException {
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
+        when(store.listAgents()).thenReturn(List.of(ghost));
+        when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
+                new Message(3, new User(1, "boss"), ghost, "Hello", false),
+                new Message(4, new User(1, "boss"), ghost, "World", true)));
+        assertTrue(controller.hasUnreadMessages("ghost"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseWhenAllRead() throws TopSecretException {
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
+        when(store.listAgents()).thenReturn(List.of(ghost));
+        when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
+                new Message(3, new User(1, "boss"), ghost, "Hello", true),
+                new Message(4, new User(1, "boss"), ghost, "World", true)));
+        assertFalse(controller.hasUnreadMessages("ghost"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseWhenNoMessages() throws TopSecretException {
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
+        when(store.listAgents()).thenReturn(List.of(ghost));
+        when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of());
+        assertFalse(controller.hasUnreadMessages("ghost"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseWhenNoAgent() {
+        assertFalse(controller.hasUnreadMessages("alice"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseWhenStoreThrows() throws TopSecretException {
+        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
+        when(store.listAgents()).thenReturn(List.of(ghost));
+        when(messages.retrieveMessages(any(Agent.class))).thenThrow(new TopSecretException("store down"));
+        assertFalse(controller.hasUnreadMessages("ghost"));
     }
 
     @Test
