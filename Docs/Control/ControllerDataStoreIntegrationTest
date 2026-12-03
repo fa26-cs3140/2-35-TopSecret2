@@ -13,6 +13,13 @@ ControllerSQLiteDataStoreIntegrationTest.editEntryUpdatesRealBrief - edited brie
 ControllerSQLiteDataStoreIntegrationTest.editEntryRejectsUnknownIdOnRealStore - unknown id reports not found
 ControllerSQLiteDataStoreIntegrationTest.assignAgentToMissionWorksOnRealStore - assignment lands in the join table
 ControllerSQLiteDataStoreIntegrationTest.assignAgentToMissionRejectsUnknownAgent - unknown agent reports not found
+ControllerSQLiteDataStoreIntegrationTest.addEntryPersistsAgentStatus - an added agent keeps its status in the store
+ControllerSQLiteDataStoreIntegrationTest.addEntryPersistsMissionWithRulesAndStatus - an added mission keeps isActive and rules in the store
+ControllerSQLiteDataStoreIntegrationTest.assignAgentToMissionRejectsInactiveMission - assigning to an inactive mission returns "Mission is not active."
+ControllerSQLiteDataStoreIntegrationTest.assignAgentToMissionRejectsDeadAgent - assigning a dead agent returns "Agent is dead."
+ControllerSQLiteDataStoreIntegrationTest.editEntryFlipsAgentInactiveClearsAssignments - flipping an agent to Inactive clears its assignments
+ControllerSQLiteDataStoreIntegrationTest.readEntryShowsAgentHistory - agent read shows past missions under History
+ControllerSQLiteDataStoreIntegrationTest.readEntryShowsMissionRulesAndStatus - mission read shows Rules and Status
 Notes: real SQLiteDataStore on a test database behind the full
 Controller; users, access, audit, and messages stay mocked.
 The test database seeds the dataset TSVs (6 facilities, 100
