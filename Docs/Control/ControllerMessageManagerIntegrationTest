@@ -7,6 +7,10 @@ ControllerMessageManagerIntegrationTest.viewMessagesReturnsNoMessagesForUnknownU
 ControllerMessageManagerIntegrationTest.sendMessageRejectsUnknownAgent - unknown agent sends nothing
 ControllerMessageManagerIntegrationTest.sendMessageFindsSeededAgentByName - seeded agent found by name
 ControllerMessageManagerIntegrationTest.viewMessagesJoinsMultipleMessages - two messages join with a newline
+ControllerMessageManagerIntegrationTest.hasUnreadMessagesTrueAfterSend - a sent message means unread
+ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseAfterRead - reading the message clears the unread flag
+ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseWhenNone - no messages means false
+ControllerMessageManagerIntegrationTest.hasUnreadMessagesFalseForUnknownUser - an unknown user means false
 Notes: real MessageManager over a real SQLiteDataStore on a
 test database behind the full Controller; users, access, and
 audit stay mocked. The manager's user side stays mocked; it
