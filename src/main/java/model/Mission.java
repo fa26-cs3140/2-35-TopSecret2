@@ -50,7 +50,7 @@ public class Mission {
 
 
 
-    public Rules getRules() {
+    public Rules getRulesType() {
         return null;
     }
 
