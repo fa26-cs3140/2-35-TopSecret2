@@ -269,4 +269,56 @@ public class MessageManagerTest {
         assertEquals(unreadMessage.getMessageContent(), updatedMessage.getMessageContent());
         assertTrue(updatedMessage.isRead());
     }
+
+    @Test
+    void readMessageTest2() {
+        Message unreadMessage = sampleMessage2;
+
+        try {
+            testedMessageManager.readMessage(unreadMessage);
+        } catch (TopSecretException e) {
+            fail();
+        }
+
+        ArgumentCaptor<Message> messageCaptor =
+                ArgumentCaptor.forClass(Message.class);
+
+        verify(mockDataStore).updateMessage(messageCaptor.capture());
+
+        Message updatedMessage = messageCaptor.getValue();
+
+        assertEquals(unreadMessage.getMessageID(), updatedMessage.getMessageID());
+        assertEquals(unreadMessage.getSender(), updatedMessage.getSender());
+        assertEquals(unreadMessage.getRecipient(), updatedMessage.getRecipient());
+        assertEquals(unreadMessage.getMessageContent(), updatedMessage.getMessageContent());
+        assertTrue(updatedMessage.isRead());
+    }
+
+    @Test
+    void creationThrowsWhenStoreRejectsMessage() {
+        when(mockDataStore.addMessage(any(Message.class)))
+                .thenThrow(new IllegalArgumentException("Bad message"));
+
+        try {
+            testedMessageManager.createMessage(sampleUser1,
+                    sampleAgent1,
+                    "Hello");
+            fail("Expected TopSecretException");
+        } catch (TopSecretException e) {
+            assertEquals("Bad message", e.getMessage());
+        }
+    }
+
+    @Test
+    void retrievalThrowsWhenStoreFails() {
+        when(mockDataStore.listMessagesForAgent(any(Agent.class)))
+                .thenThrow(new IllegalStateException("Store down"));
+
+        try {
+            testedMessageManager.retrieveMessages(sampleAgent1);
+            fail("Expected TopSecretException");
+        } catch (TopSecretException e) {
+            assertEquals("Store down", e.getMessage());
+        }
+    }
 }
