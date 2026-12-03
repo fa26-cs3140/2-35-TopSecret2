@@ -23,7 +23,8 @@ public class MessageManagerTest {
             "Bond",
             "1962-10-05",
             null,
-            "");
+            "",
+            Agent.Statuses.ACTIVE);
 
     // Agent with regular IDs but irregular strings
     private Agent sampleAgent2 = new Agent(
@@ -32,7 +33,8 @@ public class MessageManagerTest {
             "",
             "1789-07-14",
             "2152-09-17",
-            "Loves pasta");
+            "Loves pasta",
+            Agent.Statuses.DEAD);
 
     private User sampleUser1 = new User(1,"user1");
     private User sampleUser2 = new User(2,"user2");
@@ -75,20 +77,20 @@ public class MessageManagerTest {
 
         String sampleString = "Don't forget the ramen";
 
-       try {
-           createdMessage = testedMessageManager.createMessage(sampleUser1,
-                   sampleAgent1,
-                   sampleString);
-       } catch (TopSecretException e) {
-           fail();
+        try {
+            createdMessage = testedMessageManager.createMessage(sampleUser1,
+                    sampleAgent1,
+                    sampleString);
+        } catch (TopSecretException e) {
+            fail();
         }
 
         verify(mockDataStore).addMessage(any(Message.class));
 
-       assertEquals(sampleAgent1, createdMessage.getRecipient());
-       assertEquals(sampleString, createdMessage.getMessageContent());
-       assertEquals(sampleUser1, createdMessage.getSender());
-       assertFalse(createdMessage.isRead());
+        assertEquals(sampleAgent1, createdMessage.getRecipient());
+        assertEquals(sampleString, createdMessage.getMessageContent());
+        assertEquals(sampleUser1, createdMessage.getSender());
+        assertFalse(createdMessage.isRead());
     }
 
     @Test
