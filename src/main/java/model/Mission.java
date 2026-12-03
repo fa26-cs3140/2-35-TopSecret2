@@ -3,15 +3,17 @@ package model;
 public class Mission {
     private int missionID, facilityID;
     private String title;
+    private boolean isActive;
+    private Rules rulesType;
 
     /**
      * for creation of a new model.Mission.
      *
      * @param title
      * @param facilityID
-     */
-    public Mission(String title, int facilityID) {
-        this(-1,title,facilityID);
+     */    //TODO update isActive, rulesType property
+    public Mission(String title, int facilityID, boolean isActive, Rules rulesType) {
+        this(-1,title,facilityID,isActive,rulesType);
     }
 
 
@@ -21,11 +23,13 @@ public class Mission {
      * @param missionID
      * @param title
      * @param facilityID
-     */
-    public Mission(int missionID, String title, int facilityID) {
+     */    //TODO update isActive, rulesType property
+    public Mission(int missionID, String title, int facilityID, boolean isActive, Rules rulesType) {
         this.missionID = missionID;
         this.title = title;
         this.facilityID = facilityID;
+        this.isActive = isActive;
+        this.rulesType = rulesType;
     }
 
     public int getMissionID() {
@@ -41,25 +45,21 @@ public class Mission {
     }
 
     public boolean isActive(){
-        return false;
+        return isActive;
     }
 
     public void setIsActive(boolean isActive){
-
+        this.isActive = isActive;
     }
 
 
 
     public Rules getRulesType() {
-        return null;
+        return rulesType;
     }
 
     public enum Rules {
+        MOSCOW,
+        LONDON
     }
-
-
-
-
-
-
 }
