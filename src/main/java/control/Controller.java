@@ -716,6 +716,13 @@ public class Controller implements ControllerInterface {
         return "No message found with this id";
     }
 
+    // HW8 (d): stub for the second push; the unread check
+    // lands with the implementation.
+    @Override
+    public boolean hasUnreadMessages(String username) {
+        return false;
+    }
+
     @Override
     public String listWebSessions(String username) {
         if (!access.isAdmin(username)) {
