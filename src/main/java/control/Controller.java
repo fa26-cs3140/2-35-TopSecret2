@@ -392,9 +392,17 @@ public class Controller implements ControllerInterface {
         if (!access.isAdmin(username)) {
             return "Not allowed";
         }
-        for (int i = 0; i< fields.size(); i++) {
-            if (fields.get(i).isBlank()){
-                fields.set(i, null);
+        // Only the nullable fields are nulled: an agent's date
+        // of death and notes. Every other field is required, so
+        // a blank stays "" and the constructor or parse throws
+        // IllegalArgumentException, which is caught below,
+        // instead of a NullPointerException escaping.
+        if ("agents".equals(itemType)) {
+            if (fields.size() > 3 && fields.get(3) != null && fields.get(3).isBlank()) {
+                fields.set(3, null);
+            }
+            if (fields.size() > 4 && fields.get(4) != null && fields.get(4).isBlank()) {
+                fields.set(4, null);
             }
         }
 
