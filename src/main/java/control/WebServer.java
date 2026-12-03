@@ -8,7 +8,11 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +24,8 @@ import java.util.Map;
 // logic: the controller already decided all of that, and the
 // server only shows what the controller returned. The web is
 // create, edit, and message routes in HW7, admin-gated by
-// the controller. Sessions live in the shared SessionManager:
+// the controller. HW8 adds a search route and portrait upload
+// and serving. Sessions live in the shared SessionManager:
 // a random UUID minted at login, never derived from the
 // username, one login = one token. The cookie has
 // Max-Age=1800, re-issued on every authed response, so a
@@ -45,6 +50,12 @@ public class WebServer {
             + "<input type=\"submit\" value=\"Login\"></form>";
     private static final String LOGIN_PAGE = "<html><head><title>Login</title></head><body>"
             + FORM_FRAGMENT + "</body></html>";
+
+    // Portraits (HW8 (i)): uploaded files live under
+    // portraits/ as <agentID>.<ext>, never the uploaded
+    // filename. Only jpg, png, and gif, 2 MB max.
+    private static final String PORTRAIT_DIR = "portraits";
+    private static final long MAX_PORTRAIT_BYTES = 2 * 1024 * 1024;
 
     public WebServer(ControllerInterface controller, SessionManager sessionManager, int port) {
         this.controller = controller;
@@ -106,7 +117,13 @@ public class WebServer {
     // it returns content; until then, plain wrapping, so
     // pages work even while generateHTML is still a stub.
     private String wrapText(String title, String text) {
-        String html = view.generateHTML(title, text);
+        return wrapText(title, text, false);
+    }
+
+    // The authed pages pass the unread flag through, so the
+    // view can show the new-message indicator in the nav.
+    private String wrapText(String title, String text, boolean hasUnread) {
+        String html = view.generateHTML(title, text, hasUnread);
         if (html == null || html.isEmpty()) {
             html = "<html><head><title>" + escape(title)
                     + "</title></head><body><pre>" + escape(text)
@@ -221,7 +238,8 @@ public class WebServer {
         if (username == null) {
             sendPage(exchange, LOGIN_PAGE);
         } else {
-            sendPage(exchange, wrapText("Main menu", controller.showMainMenu(username)), token);
+            boolean hasUnread = controller.hasUnreadMessages(username);
+            sendPage(exchange, wrapText("Main menu", controller.showMainMenu(username), hasUnread), token);
         }
     }
 
@@ -271,8 +289,9 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         String type = parseForm(exchange.getRequestURI().getRawQuery()).getOrDefault("type", "");
-        sendPage(exchange, wrapText("Browse: " + type, controller.listEntries(username, type)), token);
+        sendPage(exchange, wrapText("Browse: " + type, controller.listEntries(username, type), hasUnread), token);
     }
 
     // Read: one full record.
@@ -283,18 +302,19 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
         String type = params.getOrDefault("type", "");
         int id;
         try {
             id = Integer.parseInt(params.getOrDefault("id", ""));
         } catch (NumberFormatException e) {
-            sendPage(exchange, wrapText("Read", "Invalid option"), token);
+            sendPage(exchange, wrapText("Read", "Invalid option", hasUnread), token);
             return;
         }
         String text = controller.readEntry(username, type, id);
         boolean found = !text.startsWith("No ") && !text.equals("Invalid option");
-        String page = found ? view.readView(type, id, text) : wrapText("Read: " + type, text);
+        String page = found ? view.readView(type, id, text, hasUnread) : wrapText("Read: " + type, text, hasUnread);
         sendPage(exchange, page, token);
     }
 
@@ -306,7 +326,8 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
-        sendPage(exchange, wrapText("Audit log", controller.reviewAuditLog(username)), token);
+        boolean hasUnread = controller.hasUnreadMessages(username);
+        sendPage(exchange, wrapText("Audit log", controller.reviewAuditLog(username), hasUnread), token);
     }
 
     // Logout: drop the session and expire the cookie, then
@@ -333,14 +354,20 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            String type = parseForm(exchange.getRequestURI().getRawQuery()).getOrDefault("type", "");
+            Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
+            String type = params.getOrDefault("type", "");
             List<ControllerInterface.FormField> fields = controller.getFormFields(username, type, 0);
             if (fields.isEmpty()) {
-                sendPage(exchange, wrapText("Create: " + type, controller.isAdmin(username) ? "Invalid option" : "Not allowed"), token);
+                sendPage(exchange, wrapText("Create: " + type, controller.isAdmin(username) ? "Invalid option" : "Not allowed", hasUnread), token);
                 return;
             }
-            sendPage(exchange, HTMLUtils.createPage("Create: " + type, formHtml("/create", type, 0, fields) + HTMLUtils.createBackLink()), token);
+            // (c): a mission link prefills the mission on the
+            // add-brief form, only when the mission is one of
+            // the dropdown options.
+            fields = prefillMission(fields, params.get("missionID"));
+            sendPage(exchange, HTMLUtils.createPage("Create: " + type, formHtml("/create", type, 0, fields) + HTMLUtils.createBackLink(), hasUnread), token);
             return;
         }
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -359,7 +386,7 @@ public class WebServer {
         }
         if (result == null || "Not allowed".equals(result) || "Invalid option".equals(result)
                 || "Not enough fields".equals(result) || result.startsWith("No ")) {
-            sendPage(exchange, wrapText("Create: " + type, result == null ? "Something went wrong." : result), token);
+            sendPage(exchange, wrapText("Create: " + type, result == null ? "Something went wrong." : result, hasUnread), token);
             return;
         }
         exchange.getResponseHeaders().set("Location", "/browse?type=" + type);
@@ -376,6 +403,7 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
             Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
             String type = params.getOrDefault("type", "");
@@ -383,15 +411,15 @@ public class WebServer {
             try {
                 id = Integer.parseInt(params.getOrDefault("id", ""));
             } catch (NumberFormatException e) {
-                sendPage(exchange, wrapText("Edit", "Invalid option"), token);
+                sendPage(exchange, wrapText("Edit", "Invalid option", hasUnread), token);
                 return;
             }
             List<ControllerInterface.FormField> fields = controller.getFormFields(username, type, id);
             if (fields.isEmpty()) {
-                sendPage(exchange, wrapText("Edit: " + type, controller.isAdmin(username) ? "Invalid option" : "Not allowed"), token);
+                sendPage(exchange, wrapText("Edit: " + type, controller.isAdmin(username) ? "Invalid option" : "Not allowed", hasUnread), token);
                 return;
             }
-            sendPage(exchange, HTMLUtils.createPage("Edit: " + type, formHtml("/edit", type, id, fields) + HTMLUtils.createBackLink()), token);
+            sendPage(exchange, HTMLUtils.createPage("Edit: " + type, formHtml("/edit", type, id, fields) + HTMLUtils.createBackLink(), hasUnread), token);
             return;
         }
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -401,7 +429,7 @@ public class WebServer {
         try {
             id = Integer.parseInt(params.getOrDefault("id", "0"));
         } catch (NumberFormatException e) {
-            sendPage(exchange, wrapText("Edit", "Invalid option"), token);
+            sendPage(exchange, wrapText("Edit", "Invalid option", hasUnread), token);
             return;
         }
         List<ControllerInterface.FormField> fields = controller.getFormFields(username, type, id);
@@ -417,7 +445,7 @@ public class WebServer {
         }
         if (result == null || "Not allowed".equals(result) || "Invalid option".equals(result)
                 || "Not enough fields".equals(result) || result.startsWith("No ")) {
-            sendPage(exchange, wrapText("Edit: " + type, result == null ? "Something went wrong." : result), token);
+            sendPage(exchange, wrapText("Edit: " + type, result == null ? "Something went wrong." : result, hasUnread), token);
             return;
         }
         exchange.getResponseHeaders().set("Location", "/read?type=" + type + "&id=" + id);
@@ -434,11 +462,12 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         String page = HTMLUtils.createPage("Messages",
                 HTMLUtils.createTextBlock(controller.listMessages(username))
                         + HTMLUtils.createIDForm("/messages/read", "Message ID:")
                         + HTMLUtils.createLink("/messages/new", "Send a message")
-                        + HTMLUtils.createBackLink());
+                        + HTMLUtils.createBackLink(), hasUnread);
         sendPage(exchange, page, token);
     }
 
@@ -450,15 +479,16 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
         int id;
         try {
             id = Integer.parseInt(params.getOrDefault("id", ""));
         } catch (NumberFormatException e) {
-            sendPage(exchange, wrapText("Messages", "Invalid option"), token);
+            sendPage(exchange, wrapText("Messages", "Invalid option", hasUnread), token);
             return;
         }
-        sendPage(exchange, wrapText("Messages", controller.readMessage(username, id)), token);
+        sendPage(exchange, wrapText("Messages", controller.readMessage(username, id), hasUnread), token);
     }
 
     // Send a message: GET shows the form, with the agent
@@ -471,6 +501,7 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
+        boolean hasUnread = controller.hasUnreadMessages(username);
         if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
             StringBuilder form = new StringBuilder("<form method=\"post\" action=\"/messages/new\">Agent: <select name=\"agentName\">");
             for (String line : controller.listEntries(username, "agents").split("\n")) {
@@ -482,7 +513,7 @@ public class WebServer {
                 form.append("<option value=\"").append(escape(name)).append("\">").append(escape(name)).append("</option>");
             }
             form.append("</select><br>Message: <input name=\"message\"><br><input type=\"submit\" value=\"Send\"></form>");
-            sendPage(exchange, HTMLUtils.createPage("Send a message", form.toString() + HTMLUtils.createBackLink()), token);
+            sendPage(exchange, HTMLUtils.createPage("Send a message", form.toString() + HTMLUtils.createBackLink(), hasUnread), token);
             return;
         }
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -499,11 +530,11 @@ public class WebServer {
             exchange.close();
             return;
         }
-        sendPage(exchange, wrapText("Send a message", result == null ? "Something went wrong." : result), token);
+        sendPage(exchange, wrapText("Send a message", result == null ? "Something went wrong." : result, hasUnread), token);
     }
 
-    // Search (HW8): stub for the second push; the search box
-    // and the results land with the implementation.
+    // Search: the search box when no query is given, the
+    // results otherwise. Any logged-in user.
     private void handleSearch(HttpExchange exchange) throws IOException {
         String token = sessionToken(exchange);
         String username = sessionUser(token);
@@ -511,11 +542,45 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
-        sendPage(exchange, wrapText("Search", "Not implemented"), token);
+        boolean hasUnread = controller.hasUnreadMessages(username);
+        Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
+        String query = params.get("q");
+        if (query == null || query.isBlank()) {
+            String form = "<form method=\"get\" action=\"/search\">Search: <input name=\"q\"><br>"
+                    + "<input type=\"submit\" value=\"Search\"></form>";
+            sendPage(exchange, HTMLUtils.createPage("Search", form + HTMLUtils.createBackLink(), hasUnread), token);
+            return;
+        }
+        sendPage(exchange, wrapText("Search", controller.searchEntries(username, query), hasUnread), token);
     }
 
-    // Portraits (HW8 (i)): stub for the second push; upload
-    // and serving land with the implementation.
+    // (c): prefill the mission on an add-brief form. The
+    // mission is only prefilled when it is one of the
+    // dropdown options; any other value is ignored.
+    private List<ControllerInterface.FormField> prefillMission(List<ControllerInterface.FormField> fields, String missionID) {
+        if (missionID == null) {
+            return fields;
+        }
+        List<ControllerInterface.FormField> out = new ArrayList<>();
+        for (ControllerInterface.FormField field : fields) {
+            if ("missionID".equals(field.field())) {
+                boolean known = false;
+                for (String option : field.options()) {
+                    if (option.startsWith(missionID + " : ")) {
+                        known = true;
+                        break;
+                    }
+                }
+                out.add(known ? new ControllerInterface.FormField(field.field(), field.label(), missionID, field.type(), field.options()) : field);
+            } else {
+                out.add(field);
+            }
+        }
+        return out;
+    }
+
+    // Portraits (HW8 (i)): GET serves a saved portrait,
+    // POST uploads one. Upload is admin only.
     private void handlePortraits(HttpExchange exchange) throws IOException {
         String token = sessionToken(exchange);
         String username = sessionUser(token);
@@ -523,6 +588,248 @@ public class WebServer {
             sendPage(exchange, LOGIN_PAGE);
             return;
         }
-        sendPage(exchange, wrapText("Portraits", "Not implemented"), token);
+        boolean hasUnread = controller.hasUnreadMessages(username);
+        if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            servePortrait(exchange, token);
+            return;
+        }
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        if (!controller.isAdmin(username)) {
+            sendPage(exchange, wrapText("Portraits", "Not allowed", hasUnread), token);
+            return;
+        }
+        String lengthHeader = exchange.getRequestHeaders().getFirst("Content-Length");
+        if (lengthHeader != null) {
+            try {
+                if (Long.parseLong(lengthHeader) > MAX_PORTRAIT_BYTES + 8192) {
+                    sendPage(exchange, wrapText("Portraits", "Request too large.", hasUnread), token);
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // No usable length: read the body as before.
+            }
+        }
+        String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (contentType == null || !contentType.startsWith("multipart/form-data")) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        int boundaryAt = contentType.indexOf("boundary=");
+        if (boundaryAt < 0) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        String boundary = contentType.substring(boundaryAt + "boundary=".length()).trim();
+        if (boundary.startsWith("\"") && boundary.endsWith("\"") && boundary.length() > 1) {
+            boundary = boundary.substring(1, boundary.length() - 1);
+        }
+        byte[] body = exchange.getRequestBody().readAllBytes();
+        Map<String, MultipartPart> parts = parseMultipart(body, boundary);
+        MultipartPart file = parts.get("portrait");
+        MultipartPart agent = parts.get("agentID");
+        if (file == null || agent == null || agent.text == null || agent.text.isBlank()) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        int agentID;
+        try {
+            agentID = Integer.parseInt(agent.text.trim());
+        } catch (NumberFormatException e) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        String ext = portraitExtension(file.contentType);
+        if (ext == null || file.bytes == null || file.bytes.length == 0 || file.bytes.length > MAX_PORTRAIT_BYTES) {
+            sendPage(exchange, wrapText("Portraits", "Invalid option", hasUnread), token);
+            return;
+        }
+        try {
+            Files.createDirectories(Paths.get(PORTRAIT_DIR));
+            Files.write(Paths.get(PORTRAIT_DIR, agentID + ext), file.bytes);
+        } catch (IOException e) {
+            sendPage(exchange, wrapText("Portraits", "Something went wrong.", hasUnread), token);
+            return;
+        }
+        exchange.getResponseHeaders().set("Location", "/read?type=agents&id=" + agentID);
+        exchange.sendResponseHeaders(302, -1);
+        exchange.close();
+    }
+
+    // Serve a saved portrait. Only <agentID>.<ext> names
+    // are served, so no other path on disk can be reached.
+    private void servePortrait(HttpExchange exchange, String token) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        if (!path.startsWith("/portraits/")) {
+            sendPage(exchange, wrapText("Portraits", "Unknown page."));
+            return;
+        }
+        String name = path.substring("/portraits/".length());
+        String contentType = portraitContentType(name);
+        if (contentType == null) {
+            sendPage(exchange, wrapText("Portraits", "Unknown page."));
+            return;
+        }
+        Path file = Paths.get(PORTRAIT_DIR, name);
+        if (!Files.isRegularFile(file)) {
+            sendPage(exchange, wrapText("Portraits", "Unknown page."));
+            return;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(file);
+            if (token != null) {
+                exchange.getResponseHeaders().set("Set-Cookie", "session=" + token + "; Path=/; HttpOnly; Max-Age=1800");
+            }
+            exchange.getResponseHeaders().set("Content-Type", contentType);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.getResponseBody().close();
+        } catch (IOException ignored) {
+        }
+    }
+
+    // The content type for a portrait filename, or null when
+    // the name is not <agentID>.<ext> with an extension we
+    // serve.
+    private String portraitContentType(String name) {
+        if (name.endsWith(".jpg")) {
+            return name.substring(0, name.length() - 4).matches("\\d+") ? "image/jpeg" : null;
+        }
+        if (name.endsWith(".png")) {
+            return name.substring(0, name.length() - 4).matches("\\d+") ? "image/png" : null;
+        }
+        if (name.endsWith(".gif")) {
+            return name.substring(0, name.length() - 4).matches("\\d+") ? "image/gif" : null;
+        }
+        return null;
+    }
+
+    // The file extension for an uploaded portrait's content
+    // type, or null when the type is not an image we take.
+    private String portraitExtension(String contentType) {
+        if (contentType == null) {
+            return null;
+        }
+        int semi = contentType.indexOf(';');
+        String type = (semi < 0 ? contentType : contentType.substring(0, semi)).trim();
+        if ("image/jpeg".equals(type)) {
+            return ".jpg";
+        }
+        if ("image/png".equals(type)) {
+            return ".png";
+        }
+        if ("image/gif".equals(type)) {
+            return ".gif";
+        }
+        return null;
+    }
+
+    // One part of a multipart body: a text field or a file.
+    private static class MultipartPart {
+        final String text;
+        final String contentType;
+        final byte[] bytes;
+
+        MultipartPart(String text, String contentType, byte[] bytes) {
+            this.text = text;
+            this.contentType = contentType;
+            this.bytes = bytes;
+        }
+    }
+
+    // Split a multipart body on its boundary into named parts.
+    // A part with a filename is a file (bytes + content type);
+    // any other part is a text field.
+    private Map<String, MultipartPart> parseMultipart(byte[] body, String boundary) {
+        Map<String, MultipartPart> parts = new HashMap<>();
+        byte[] delim = ("--" + boundary).getBytes(StandardCharsets.UTF_8);
+        int at = indexOf(body, delim, 0);
+        while (at >= 0) {
+            int start = at + delim.length;
+            // The closing delimiter ends with --.
+            if (start + 2 <= body.length && body[start] == '-' && body[start + 1] == '-') {
+                break;
+            }
+            // Skip the CRLF after the delimiter.
+            if (start + 2 <= body.length && body[start] == '\r' && body[start + 1] == '\n') {
+                start += 2;
+            } else if (start < body.length && body[start] == '\n') {
+                start += 1;
+            }
+            int next = indexOf(body, delim, start);
+            if (next < 0) {
+                break;
+            }
+            int end = next;
+            // Drop the CRLF before the next delimiter.
+            if (end - 2 >= start && body[end - 2] == '\r' && body[end - 1] == '\n') {
+                end -= 2;
+            } else if (end - 1 >= start && body[end - 1] == '\n') {
+                end -= 1;
+            }
+            parsePart(body, start, end, parts);
+            at = next;
+        }
+        return parts;
+    }
+
+    private void parsePart(byte[] body, int start, int end, Map<String, MultipartPart> parts) {
+        byte[] sep = "\r\n\r\n".getBytes(StandardCharsets.UTF_8);
+        int headerEnd = indexOf(body, sep, start);
+        if (headerEnd < 0 || headerEnd > end) {
+            return;
+        }
+        String headers = new String(body, start, headerEnd - start, StandardCharsets.UTF_8);
+        String name = null;
+        String filename = null;
+        String contentType = null;
+        for (String line : headers.split("\r\n")) {
+            String lower = line.toLowerCase();
+            if (lower.startsWith("content-disposition:")) {
+                name = headerParam(line, "name");
+                filename = headerParam(line, "filename");
+            } else if (lower.startsWith("content-type:")) {
+                contentType = line.substring("content-type:".length()).trim();
+            }
+        }
+        if (name == null) {
+            return;
+        }
+        int contentStart = headerEnd + sep.length;
+        if (filename != null) {
+            byte[] bytes = Arrays.copyOfRange(body, contentStart, end);
+            parts.put(name, new MultipartPart(null, contentType, bytes));
+        } else {
+            String text = new String(body, contentStart, end - contentStart, StandardCharsets.UTF_8);
+            parts.put(name, new MultipartPart(text, contentType, null));
+        }
+    }
+
+    // The value of a quoted parameter (name="...") in a header line.
+    private String headerParam(String line, String param) {
+        String key = param + "=\"";
+        int at = line.indexOf(key);
+        if (at < 0) {
+            return null;
+        }
+        int start = at + key.length();
+        int end = line.indexOf('"', start);
+        return end < 0 ? null : line.substring(start, end);
+    }
+
+    // The first index of needle in haystack from from, or -1.
+    private int indexOf(byte[] haystack, byte[] needle, int from) {
+        outer:
+        for (int i = from; i + needle.length <= haystack.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
     }
 }
