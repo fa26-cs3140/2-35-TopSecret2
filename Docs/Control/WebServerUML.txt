@@ -41,8 +41,13 @@ and stay up until the process stops.
 Route: turn a path into a controller call. GET /browse with
 a type becomes listEntries, GET /read with a type and id
 becomes readEntry, GET /audit becomes reviewAuditLog, GET /
-becomes showMainMenu, and POST /login and GET /logout run
-the session steps below.
+becomes showMainMenu, GET /search with a query becomes
+searchEntries, and POST /login and GET /logout run
+the session steps below. POST /portraits takes an uploaded
+portrait file and saves it; GET /portraits/<file> serves
+one back. On every authed page the server asks the
+controller whether the user has unread messages and hands
+the answer to the view, so the nav shows the indicator.
 
 Identify the requester: read the session token from the
 Cookie header and resolve it through the SessionManager
@@ -73,6 +78,12 @@ redirects to / instead of sending a page; a failed login
 sends the error text "Invalid username or password." with
 the login form again and sets no cookie.
 
+Portraits: an uploaded portrait is saved under portraits/
+as <agentID>.<ext>, never the uploaded filename; only jpg,
+png, and gif, 2 MB max. GET /portraits/<file> serves a file
+only when the name is an agent id plus one of those
+extensions, so no other path on disk can be reached.
+
 Guardrails: every page except the login form requires a
 valid session, and the guard runs before any controller
 call, so an unauthenticated request never touches the
@@ -95,6 +106,10 @@ GET  /messages                  list page from controller.listMessages
 GET  /messages/read?id=...      one message from controller.readMessage, marks it read
 GET  /messages/new              send form, agent dropdown from controller.listEntries
 POST /messages/new              controller.sendMessage, then 302 to /messages
+GET  /search?q=...              search page from controller.searchEntries; no query shows the search form
+GET  /create?type=briefs&missionID=...   empty brief form with the mission prefilled
+POST /portraits               portrait upload, multipart, admin only; 302 to /read?type=agents&id=...
+GET  /portraits/<file>        portrait file from the portraits folder
 GET  /browse?type=countries     falls out of the existing /browse route
 GET  /read?type=countries&id=.. falls out of the existing /read route
 any other path                  "Unknown page." error page, never a crash
@@ -103,7 +118,8 @@ Does not do: no record logic, no menu logic, no admin
 gating, no audit logic (all Controller); no HTML building
 of its own (WebView, with the plain fallback above); no
 direct model access (only through the controller); no
-startup decision (main's hasUser() check).
+startup decision (main's hasUser() check); no audit
+filtering or JSON download (Jaime's (e) and (f)).
 
 This replaces HTTPServerUML: delete that file when placing
 this one.
