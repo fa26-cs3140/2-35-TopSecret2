@@ -8,6 +8,7 @@ import java.time.format.ResolverStyle;
 public class Agent {
     private int agentID,  facilityID;
     private String name, date_of_birth, date_of_death, notes;
+    private Statuses status;
 
     /**
      * usually used for data insertion to database
@@ -17,8 +18,8 @@ public class Agent {
      * @param notes
      */
     public Agent(int facilityID, String name, String date_of_birth,
-                 String date_of_death, String notes) {
-        this(-1, facilityID, name, date_of_birth, date_of_death, notes);
+                 String date_of_death, String notes, Statuses status) {
+        this(-1, facilityID, name, date_of_birth, date_of_death, notes,  status);
     }
 
     /**
@@ -32,13 +33,14 @@ public class Agent {
      * @param notes
      */
     public Agent(int agentID, int facilityID, String name,
-                 String date_of_birth, String date_of_death, String notes) {
+                 String date_of_birth, String date_of_death, String notes,  Statuses status) {
         this.agentID = agentID;
         this.facilityID = facilityID;
         this.name = name;
         setDate_of_birth(date_of_birth);
         setDate_of_death(date_of_death);
         this.notes = notes;
+        setStatus(status);
     }
 
     public int getFacilityID() {
@@ -114,13 +116,22 @@ public class Agent {
 
 
     public Statuses getStatus() {
-        return null;
+        return  status;
     }
 
     public void setStatus(Statuses status) {
-
+        if (this.date_of_death != null) {
+            if (status == Statuses.ACTIVE ||  status == Statuses.INACTIVE) {
+                throw new IllegalArgumentException("Agent status must be dead or date of death must be null");
+            }
+        }else  {
+            this.status = status;
+        }
     }
 
     public enum Statuses {
+        ACTIVE,
+        INACTIVE,
+        DEAD
     }
 }
