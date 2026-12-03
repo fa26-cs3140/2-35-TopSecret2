@@ -44,6 +44,11 @@ public class Mission {
         return false;
     }
 
+    public void setIsActive(boolean isActive){
+
+    }
+
+
 
     public Rules getRules() {
         return null;
