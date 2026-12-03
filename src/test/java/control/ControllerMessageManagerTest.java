@@ -36,7 +36,7 @@ public class ControllerMessageManagerTest {
     void setUp() throws Exception {
         String databaseUrl = "jdbc:sqlite:" + tempDir.resolve("test.db");
         store = new SQLiteDataStore(databaseUrl);
-        courier = store.addAgent(new Agent(1, "Courier", "1990-05-05", null, "Test agent"));
+        courier = store.addAgent(new Agent(1, "Courier", "1990-05-05", null, "Test agent", Agent.Statuses.ACTIVE));
         boss = store.addUser(new User(-1, "boss"));
         UserManagerInterface users = mock(UserManagerInterface.class);
         when(users.getUserByUsername("boss")).thenReturn(boss);
@@ -95,6 +95,29 @@ public class ControllerMessageManagerTest {
         controller.sendMessage("boss", "Courier", "First");
         controller.sendMessage("boss", "Courier", "Second");
         assertEquals("First\nSecond", controller.viewMessages("courier"));
+    }
+
+    @Test
+    void hasUnreadMessagesTrueAfterSend() {
+        controller.sendMessage("boss", "Courier", "Meet at dawn");
+        assertTrue(controller.hasUnreadMessages("courier"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseAfterRead() {
+        controller.sendMessage("boss", "Courier", "Meet at dawn");
+        assertEquals("1 : Meet at dawn", controller.readMessage("Courier", 1));
+        assertFalse(controller.hasUnreadMessages("courier"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseWhenNone() {
+        assertFalse(controller.hasUnreadMessages("courier"));
+    }
+
+    @Test
+    void hasUnreadMessagesFalseForUnknownUser() {
+        assertFalse(controller.hasUnreadMessages("nobody"));
     }
 
     @Test
