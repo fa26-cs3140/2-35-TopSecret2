@@ -140,4 +140,26 @@ public class ControllerMessageManagerTest {
         }
 
     }
+
+    @Test
+    void hasUnreadMessagesTrueWhenOneOfTwoUnread() {
+        controller.sendMessage("boss", "Courier", "First");
+        controller.sendMessage("boss", "Courier", "Second");
+        assertEquals("1 : First", controller.readMessage("Courier", 1));
+        assertTrue(controller.hasUnreadMessages("courier"));
+    }
+
+    @Test
+    void readMessageReturnsNotFoundForUnknownId() {
+        controller.sendMessage("boss", "Courier", "First");
+        assertEquals("No message found with this id",
+                controller.readMessage("Courier", 99));
+    }
+
+    @Test
+    void viewMessagesShowsOnlyOwnMessages() {
+        controller.sendMessage("boss", "Courier", "For Courier");
+        controller.sendMessage("boss", "Ghost", "For Ghost");
+        assertEquals("For Courier", controller.viewMessages("courier"));
+    }
 }
