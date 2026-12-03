@@ -3,7 +3,9 @@ package control;
 import java.nio.file.Path;
 import java.util.List;
 import model.AccessControlInterface;
+import model.Agent;
 import model.AuditLogInterface;
+import model.Mission;
 import model.SQLiteDataStore;
 import model.UserManagerInterface;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -97,9 +100,25 @@ public class ControllerSQLiteDataStoreTest {
     @Test
     void addEntryPersistsAgentInRealStore() {
         String list = controller.addEntry("boss", "agents",
-                List.of("1", "New Agent", "1990-01-01", "2000-01-01", "Notes"));
+                List.of("1", "New Agent", "1990-01-01", "2000-01-01", "Notes", "DEAD"));
         assertTrue(list.contains("New Agent"));
         assertEquals("New Agent", store.getAgentByID(11).getName());
+    }
+
+    @Test
+    void addEntryPersistsAgentStatus() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "New Agent", "1990-01-01", "2000-01-01", "Notes", "DEAD"));
+        assertEquals(Agent.Statuses.DEAD, store.getAgentByID(11).getStatus());
+    }
+
+    @Test
+    void addEntryPersistsMissionWithRulesAndStatus() {
+        String list = controller.addEntry("boss", "missions",
+                List.of("Op New", "1", "false", "LONDON"));
+        assertTrue(list.contains("Op New"));
+        assertFalse(store.getMission(101).isActive());
+        assertEquals(Mission.Rules.LONDON, store.getMission(101).getRulesType());
     }
 
     @Test
@@ -141,5 +160,54 @@ public class ControllerSQLiteDataStoreTest {
         assertEquals("Agent does not exist.",
                 controller.assignAgentToMission("boss", 999, 2));
         assertTrue(store.listAgentsForMission(2).isEmpty());
+    }
+
+    @Test
+    void assignAgentToMissionRejectsInactiveMission() {
+        controller.addEntry("boss", "missions",
+                List.of("Op Quiet", "1", "false", "LONDON"));
+        assertEquals("Mission is not active.",
+                controller.assignAgentToMission("boss", 2, 101));
+        assertTrue(store.listAgentsForMission(101).isEmpty());
+    }
+
+    @Test
+    void assignAgentToMissionRejectsDeadAgent() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "Late Agent", "1990-01-01", "2000-01-01", "Notes", "DEAD"));
+        assertEquals("Agent is dead.",
+                controller.assignAgentToMission("boss", 11, 2));
+        assertTrue(store.listAgentsForMission(2).isEmpty());
+    }
+
+    @Test
+    void editEntryFlipsAgentInactiveClearsAssignments() {
+        controller.addEntry("boss", "agents",
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "ACTIVE"));
+        assertEquals("Agent 11 assigned to mission 2",
+                controller.assignAgentToMission("boss", 11, 2));
+        assertEquals(1, store.listAgentsForMission(2).size());
+        controller.editEntry("boss", "agents", 11,
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "INACTIVE"));
+        assertTrue(store.listAgentsForMission(2).isEmpty());
+    }
+
+    @Test
+    void readEntryShowsAgentHistory() {
+        assertEquals("Agent 2 assigned to mission 2",
+                controller.assignAgentToMission("boss", 2, 2));
+        store.unassignAgentFromMission(2, 2);
+        String agent = controller.readEntry("boss", "agents", 2);
+        assertTrue(agent.contains("History:"));
+        assertTrue(agent.contains("2 : The Munich Lead"));
+    }
+
+    @Test
+    void readEntryShowsMissionRulesAndStatus() {
+        controller.addEntry("boss", "missions",
+                List.of("Op New", "1", "false", "LONDON"));
+        String mission = controller.readEntry("boss", "missions", 101);
+        assertTrue(mission.contains("Rules: London Rules"));
+        assertTrue(mission.contains("Status: Inactive"));
     }
 }
