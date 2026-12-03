@@ -37,9 +37,15 @@ readEntryPrintsMission - mission read prints Title/Facility ID
 readEntryPrintsCountry - country read prints Name
 readEntryHandlesUnknownId - unknown brief id returns "No brief found with this id"
 readEntryRejectsBadType - unknown type returns "Invalid option"
+readEntryShowsMissionRulesAndStatus - mission read prints Rules and Status
+readEntryShowsAgentStatusAndHistory - agent read prints Status and the mission history
 addEntryAddsBriefAuditsAndRelists - admin brief add audits CREATE "briefs 7" and relists
-addEntryAddsAgentWithoutMission - admin agent add captures facilityID and name and relists
-addEntryAddsMission - admin mission add captures title and facilityID and relists
+addEntryAddsAgentWithoutMission - admin agent add with a status captures facilityID, name, and status and relists
+addEntryAddsMission - admin mission add captures title, facilityID, isActive, and rules and relists
+addEntryAddsMissionInactiveLondon - admin mission add with "false" and "LONDON" captures inactive status and London rules
+addEntryAddsAgentActiveNoDeath - admin agent add with a blank date of death stores null and ACTIVE
+addEntryAddsAgentBadStatus - a bad status returns the enum message
+addEntryAddsMissionBadRules - bad rules return the enum message
 addEntryAddsFacility - admin facility add captures name and abbreviation and relists
 addEntryAddsFacilityWithCountry - admin facility add with a country id parses it and still adds the facility
 addEntryAddsCountry - admin country add captures the name and relists
@@ -49,7 +55,13 @@ addEntryReturnsBadNumberMessage - non-numeric missionID returns the parse messag
 addEntryShortListIsNotEnoughFields - a short field list returns "Not enough fields" and store is never touched
 addEntryReturnsStoreMessage - store throwing returns its message
 editEntryEditsBriefAndRelists - brief edit updates id/missionID/title and relists
-editEntryKeepsAgentMission - agent edit updates facilityID and name and relists
+editEntryKeepsAgentMission - agent edit updates facilityID, name, and status and relists
+editEntryEditsMission - mission edit updates title, facilityID, isActive, and rules
+editEntryEditsAgentStatus - agent edit updates the status and keeps a blank date of death null
+editEntryBlankRequiredFieldReturnsDateMessage - a blank required field returns the date message, not a crash
+editEntryBlankDodStoresNull - a blank date of death stores null
+editEntryBlankNotesStoresNull - blank notes store null
+editEntryBlankStatusReturnsEnumMessage - a blank status returns the enum message
 editEntryRefusesNonAdmin - non-admin edit returns "Not allowed" and store is never touched
 editEntryHandlesUnknownId - unknown brief id returns "No brief found with this id"
 editEntryRejectsBadType - unknown type returns "Invalid option"
@@ -64,6 +76,9 @@ reviewAuditLogEmptyIsEmpty - empty log returns ""
 assignAgentToMissionSucceeds - admin assign returns "Agent 1 assigned to mission 2"
 assignAgentToMissionRefusesNonAdmin - non-admin assign returns "Not allowed"
 assignAgentToMissionReturnsStoreMessage - store throwing returns "Not implemented yet"
+assignAgentToMissionRejectsInactiveMission - store refusing an inactive mission returns "Mission is not active."
+assignAgentToMissionRejectsInactiveAgent - store refusing an inactive agent returns "Agent is not active."
+assignAgentToMissionRejectsDeadAgent - store refusing a dead agent returns "Agent is dead."
 sendMessageFindsAgentCaseInsensitively - "ghost" finds Ghost and returns "Message sent to Ghost"
 sendMessageHandlesUnknownAgent - unknown agent returns "No agent found with this name"
 viewMessagesShowsOwnMessages - "ghost" sees own messages joined with newlines
@@ -71,9 +86,11 @@ viewMessagesWithoutAgentIsEmpty - no matching agent returns "No messages"
 viewMessagesEmptyListIsEmpty - empty message list returns "No messages"
 getFormFieldsReturnsNewBriefFields - new brief form has 4 fields in order, missionID options from the store
 getFormFieldsReturnsEditBriefFields - edit brief form prefills missionID, title, date, content
-getFormFieldsReturnsNewAgentFields - new agent form has 5 fields, facilityID options from the store
+getFormFieldsReturnsNewAgentFields - new agent form has 6 fields, facilityID options from the store, status dropdown last
 getFormFieldsReturnsNewFacilityFields - new facility form has 3 fields, countryID options from the store
-getFormFieldsReturnsNewMissionFields - new mission form has 2 fields, facilityID options from the store
+getFormFieldsReturnsNewMissionFields - new mission form has 4 fields, facilityID options from the store, status and rules dropdowns
+getFormFieldsReturnsEditAgentFields - edit agent form prefills all six fields including status
+getFormFieldsReturnsEditMissionFields - edit mission form prefills title, facilityID, status, and rules
 getFormFieldsReturnsNewCountryFields - new country form has 1 field, the name
 getFormFieldsReturnsEditCountryFields - edit country form prefills the name
 getFormFieldsUnknownIdReturnsEmpty - edit for an unknown id returns an empty list
@@ -92,6 +109,11 @@ listMessagesReturnsExceptionMessage - retrieveMessages throwing returns the exce
 readMessageMarksFoundMessageRead - reading a message marks it read and returns "id : content"
 readMessageUnknownIdReturnsNotFound - an unknown message id returns "No message found with this id"
 readMessageUnknownUserReturnsNotFound - a user with no matching agent gets "No message found with this id"
+hasUnreadMessagesTrueWhenUnread - an unread message means true
+hasUnreadMessagesFalseWhenAllRead - all messages read means false
+hasUnreadMessagesFalseWhenNoMessages - no messages means false
+hasUnreadMessagesFalseWhenNoAgent - no matching agent means false
+hasUnreadMessagesFalseWhenStoreThrows - retrieveMessages throwing means false
 listWebSessionsListsSessions - admin list shows "token : username : lastActivity" lines
 listWebSessionsEmptyIsEmpty - admin list with no sessions returns ""
 listWebSessionsRefusesNonAdmin - non-admin list returns "Not allowed"
@@ -101,8 +123,9 @@ deleteWebSessionRefusesNonAdmin - non-admin delete returns "Not allowed"
 Notes: collaborators are Mockito mocks; every method is
 tested on its real returned text, reusing the HW5
 UserInterface wording and inputs. The interface has
-19 methods plus 6 new HW7 methods and the FormField
-record. ControllerTest setUp mocks a SessionManager
+19 methods plus 6 new HW7 methods, 1 new HW8 method
+(hasUnreadMessages), and the FormField record.
+ControllerTest setUp mocks a SessionManager
 and passes it as the 6th constructor argument.
 The 14 stub tests from week 1 are now real tests:
 form fields, search, messages, and web sessions.
