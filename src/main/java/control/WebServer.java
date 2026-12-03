@@ -76,6 +76,8 @@ public class WebServer {
         server.createContext("/messages", this::handleMessages);
         server.createContext("/messages/read", this::handleMessagesRead);
         server.createContext("/messages/new", this::handleMessagesNew);
+        server.createContext("/search", this::handleSearch);
+        server.createContext("/portraits", this::handlePortraits);
         server.start();
     }
 
@@ -498,5 +500,29 @@ public class WebServer {
             return;
         }
         sendPage(exchange, wrapText("Send a message", result == null ? "Something went wrong." : result), token);
+    }
+
+    // Search (HW8): stub for the second push; the search box
+    // and the results land with the implementation.
+    private void handleSearch(HttpExchange exchange) throws IOException {
+        String token = sessionToken(exchange);
+        String username = sessionUser(token);
+        if (username == null) {
+            sendPage(exchange, LOGIN_PAGE);
+            return;
+        }
+        sendPage(exchange, wrapText("Search", "Not implemented"), token);
+    }
+
+    // Portraits (HW8 (i)): stub for the second push; upload
+    // and serving land with the implementation.
+    private void handlePortraits(HttpExchange exchange) throws IOException {
+        String token = sessionToken(exchange);
+        String username = sessionUser(token);
+        if (username == null) {
+            sendPage(exchange, LOGIN_PAGE);
+            return;
+        }
+        sendPage(exchange, wrapText("Portraits", "Not implemented"), token);
     }
 }
