@@ -21,6 +21,19 @@ messagesReadRouteShowsMessage - GET /messages/read shows the message and marks i
 messagesNewRouteShowsForm - GET /messages/new shows the send form with the agent dropdown
 messagesNewPostRedirects - POST /messages/new sends the message and 302s to /messages
 authedResponseReissuesCookie - an authed page re-issues the session cookie with Max-Age=1800
+searchRouteShowsForm - GET /search with no query shows the search form and never calls searchEntries
+searchRouteCallsController - GET /search with a query calls the controller and shows its text
+searchRouteRequiresLogin - GET /search without a cookie shows the login form and never touches the controller
+createRoutePrefillsMissionId - GET /create with a known missionID preselects that mission
+createRouteIgnoresUnknownMissionId - GET /create with an unknown missionID preselects nothing
+portraitUploadRedirects - POST /portraits as an admin saves the file and 302s to the agent read page
+portraitServeReturnsFile - GET /portraits/<file> returns the saved bytes with the image content type
+portraitUploadRejectsNonAdmin - POST /portraits as a non-admin shows "Not allowed"
+portraitServeRejectsBadName - GET /portraits/<bad name> returns an "Unknown page." page
+indicatorConsultedOnPageLoad - an authed browse page asks the controller about unread messages
+indicatorConsultedOnRoot - the authed main menu page asks the controller about unread messages
+readRouteShowsFoundRecord - GET /read for a found record shows the record page
+readRouteShowsNotFoundPage - GET /read for an unknown id shows the not-found text
 Notes: real WebServer on port 0, mocked ControllerInterface
 and a real SessionManager with the system clock,
 real HttpClient with redirects never. The real
