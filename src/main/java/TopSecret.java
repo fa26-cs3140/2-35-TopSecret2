@@ -2,7 +2,6 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import control.Controller;
 import control.ControllerInterface;
 import control.MessageManager;
