@@ -276,7 +276,15 @@ class SQLiteDataStoreTest {
 
     @Test
     void addAgentInsertsCorrectly() {
-        Agent expected = new Agent(1, 1, "a1", "1990-02-01", "2000-02-01", "note1");
+        Agent expected = new Agent(
+                1,
+                "a1",
+                "1990-02-01",
+                "2000-02-01",
+                "note1",
+                Agent.Statuses.DEAD
+        );
+
         Agent actual = store.addAgent(expected);
 
         assertNotNull(actual);
@@ -285,6 +293,7 @@ class SQLiteDataStoreTest {
         assertEquals(expected.getDate_of_birth(), actual.getDate_of_birth());
         assertEquals(expected.getDate_of_death(), actual.getDate_of_death());
         assertEquals(expected.getNotes(), actual.getNotes());
+        assertEquals(expected.getStatus(), actual.getStatus());
 
         expected = actual;
         actual = store.getAgentByID(expected.getAgentID());
@@ -296,17 +305,25 @@ class SQLiteDataStoreTest {
         assertEquals(expected.getDate_of_birth(), actual.getDate_of_birth());
         assertEquals(expected.getDate_of_death(), actual.getDate_of_death());
         assertEquals(expected.getNotes(), actual.getNotes());
+        assertEquals(expected.getStatus(), actual.getStatus());
     }
 
     @Test
     void addMissionInsertsCorrectly() {
-        Mission expected = new Mission("test1title", 1);
+        Mission expected = new Mission(
+                "test1title",
+                1,
+                true,
+                Mission.Rules.MOSCOW
+        );
+
         Mission actual = store.addMission(expected);
 
         assertNotNull(actual);
         assertEquals(expected.getTitle(), actual.getTitle());
         assertEquals(expected.getFacilityID(), actual.getFacilityID());
-
+        assertEquals(expected.isActive(), actual.isActive());
+        assertEquals(expected.getRulesType(), actual.getRulesType());
 
         expected = actual;
         actual = store.getMission(expected.getMissionID());
@@ -315,6 +332,8 @@ class SQLiteDataStoreTest {
         assertEquals(expected.getMissionID(), actual.getMissionID());
         assertEquals(expected.getTitle(), actual.getTitle());
         assertEquals(expected.getFacilityID(), actual.getFacilityID());
+        assertEquals(expected.isActive(), actual.isActive());
+        assertEquals(expected.getRulesType(), actual.getRulesType());
     }
 
     @Test
@@ -364,7 +383,8 @@ class SQLiteDataStoreTest {
                         "Test Agent",
                         "1990-01-01",
                         null,
-                        "Test notes"
+                        "Test notes",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -394,11 +414,21 @@ class SQLiteDataStoreTest {
 
         // Create two missions
         Mission mission1 = store.addMission(
-                new Mission("Test Mission 1", facility.getFacilityID())
+                new Mission(
+                        "Test Mission 1",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
         );
 
         Mission mission2 = store.addMission(
-                new Mission("Test Mission 2", facility.getFacilityID())
+                new Mission(
+                        "Test Mission 2",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.LONDON
+                )
         );
 
         // Create one agent
@@ -408,7 +438,8 @@ class SQLiteDataStoreTest {
                         "Multi Mission Agent",
                         "1990-01-01",
                         null,
-                        "Test notes"
+                        "Test notes",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -451,18 +482,35 @@ class SQLiteDataStoreTest {
 
         // Create a mission run by Facility A
         Mission mission = store.addMission(
-                new Mission("Joint Operation", facility1.getFacilityID())
+                new Mission(
+                        "Joint Operation",
+                        facility1.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
         );
 
         // Create one agent from each facility
         Agent agent1 = store.addAgent(
-                new Agent(facility1.getFacilityID(),
-                        "Agent A", "1990-01-01", null, "Test")
+                new Agent(
+                        facility1.getFacilityID(),
+                        "Agent A",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
         );
 
         Agent agent2 = store.addAgent(
-                new Agent(facility2.getFacilityID(),
-                        "Agent B", "1990-01-01", null, "Test")
+                new Agent(
+                        facility2.getFacilityID(),
+                        "Agent B",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
         );
 
         // Assign both agents to the same mission
@@ -502,7 +550,8 @@ class SQLiteDataStoreTest {
                         "Duplicate Test Agent",
                         "1990-01-01",
                         null,
-                        "Test notes"
+                        "Test notes",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -537,7 +586,8 @@ class SQLiteDataStoreTest {
                         "Unassign Test Agent",
                         "1990-01-01",
                         null,
-                        "Test notes"
+                        "Test notes",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -572,11 +622,21 @@ class SQLiteDataStoreTest {
 
         // Create two missions
         Mission mission1 = store.addMission(
-                new Mission("Retrieval Mission 1", facility.getFacilityID())
+                new Mission(
+                        "Retrieval Mission 1",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
         );
 
         Mission mission2 = store.addMission(
-                new Mission("Retrieval Mission 2", facility.getFacilityID())
+                new Mission(
+                        "Retrieval Mission 2",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.LONDON
+                )
         );
 
         // Create an agent
@@ -586,7 +646,8 @@ class SQLiteDataStoreTest {
                         "Retrieval Test Agent",
                         "1990-01-01",
                         null,
-                        "Test notes"
+                        "Test notes",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -621,21 +682,34 @@ class SQLiteDataStoreTest {
 
         // Create a mission
         Mission mission = store.addMission(
-                new Mission("Agent Retrieval Mission", facility.getFacilityID())
+                new Mission(
+                        "Agent Retrieval Mission",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
         );
 
         // Create two agents
         Agent agent1 = store.addAgent(
                 new Agent(
                         facility.getFacilityID(),
-                        "Agent One", "1990-01-01", null, "Test"
+                        "Agent One",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
         Agent agent2 = store.addAgent(
                 new Agent(
                         facility.getFacilityID(),
-                        "Agent Two", "1990-01-01", null, "Test"
+                        "Agent Two",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -670,7 +744,12 @@ class SQLiteDataStoreTest {
 
         // Create a mission
         Mission mission = store.addMission(
-                new Mission("Brief Retrieval Mission", facility.getFacilityID())
+                new Mission(
+                        "Brief Retrieval Mission",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
         );
 
         // Create two briefs for the mission
@@ -707,7 +786,12 @@ class SQLiteDataStoreTest {
 
         // Create another mission without briefs
         Mission emptyMission = store.addMission(
-                new Mission("Empty Mission", facility.getFacilityID())
+                new Mission(
+                        "Empty Mission",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.LONDON
+                )
         );
 
         // Verify that it returns an empty list
@@ -763,36 +847,45 @@ class SQLiteDataStoreTest {
 
     @Test
     void updateMessageModifies() {
-        Message testMessage = new Message(
-                -1,
-                store.getUserByID(1),
-                store.getAgentByID(1),
-                "Spend the dollar.",
-                false
-        );
+        Agent agent = store.getAgentByID(1);
+        User user = store.getUserByID(1);
 
-        Message insertedMessage = store.addMessage(testMessage);
+        Message testMessage = store.addMessage(
+                new Message(
+                        -1,
+                        user,
+                        agent,
+                        "Spend the dollar.",
+                        false
+                )
+        );
 
         Message modifiedMessage = new Message(
-                insertedMessage.getMessageID(),
-                insertedMessage.getSender(),
-                insertedMessage.getRecipient(),
-                insertedMessage.getMessageContent(),
-                insertedMessage.isRead()
+                testMessage.getMessageID(),
+                user,
+                agent,
+                "The mission has changed.",
+                true
         );
 
-        Message newlyUpdatedMessage =
-                store.updateMessage(modifiedMessage);
+        Message updatedMessage = store.updateMessage(modifiedMessage);
 
-        assertNotNull(newlyUpdatedMessage);
-        assertEquals(
-                modifiedMessage.getMessageContent(),
-                newlyUpdatedMessage.getMessageContent()
-        );
-        assertEquals(
-                modifiedMessage.isRead(),
-                newlyUpdatedMessage.isRead()
-        );
+        assertNotNull(updatedMessage);
+        assertEquals("The mission has changed.",
+                updatedMessage.getMessageContent());
+        assertTrue(updatedMessage.isRead());
+
+        List<Message> messages = store.listMessagesForAgent(agent);
+
+        Message retrievedMessage = messages.stream()
+                .filter(m -> m.getMessageID() == testMessage.getMessageID())
+                .findFirst()
+                .orElse(null);
+
+        assertNotNull(retrievedMessage);
+        assertEquals("The mission has changed.",
+                retrievedMessage.getMessageContent());
+        assertTrue(retrievedMessage.isRead());
     }
 
     @Test
@@ -916,13 +1009,14 @@ class SQLiteDataStoreTest {
 
         Mission testMission = new Mission(
                 "Monitor Reagan",
-                storedFacility.getFacilityID()
+                storedFacility.getFacilityID(),
+                true,
+                Mission.Rules.MOSCOW
         );
 
         Mission storedMission = store.addMission(testMission);
 
         Country testCountry2 = new Country("East Germany");
-
         Country storedCountry2 = store.addCountry(testCountry2);
 
         Facility testFacility2 = new Facility(
@@ -936,24 +1030,19 @@ class SQLiteDataStoreTest {
         Mission updatedMission = new Mission(
                 storedMission.getMissionID(),
                 "Analyze Reagan",
-                storedFacility2.getFacilityID()
-                );
+                storedFacility2.getFacilityID(),
+                false,
+                Mission.Rules.LONDON
+        );
 
         Mission newStoredMission = store.updateMission(updatedMission);
 
         assertNotNull(newStoredMission);
-        assertEquals(
-                storedMission.getMissionID(),
-                newStoredMission.getMissionID()
-        );
-        assertEquals(
-                updatedMission.getTitle(),
-                newStoredMission.getTitle()
-        );
-        assertEquals(
-            updatedMission.getFacilityID(),
-            newStoredMission.getFacilityID()
-        );
+        assertEquals(storedMission.getMissionID(), newStoredMission.getMissionID());
+        assertEquals(updatedMission.getTitle(), newStoredMission.getTitle());
+        assertEquals(updatedMission.getFacilityID(), newStoredMission.getFacilityID());
+        assertEquals(updatedMission.isActive(), newStoredMission.isActive());
+        assertEquals(updatedMission.getRulesType(), newStoredMission.getRulesType());
     }
 
     @Test
@@ -963,11 +1052,11 @@ class SQLiteDataStoreTest {
         );
 
         Facility storedFacility = store.addFacility(
-               new Facility(
-                       "Bolshoy Dom",
-                       "BHD",
-                       storedCountry.getCountryID()
-               )
+                new Facility(
+                        "Bolshoy Dom",
+                        "BHD",
+                        storedCountry.getCountryID()
+                )
         );
 
         Agent testAgent = new Agent(
@@ -975,28 +1064,21 @@ class SQLiteDataStoreTest {
                 "Vladimir Putin",
                 "1952-10-07",
                 null,
-                "Second Chief Directorate"
-                );
+                "Second Chief Directorate",
+                Agent.Statuses.ACTIVE
+        );
 
         Agent storedAgent = store.addAgent(testAgent);
 
         Agent returnedAgent = store.getAgentByName("Vladimir Putin");
 
         assertNotNull(returnedAgent);
-        assertEquals(
-                storedAgent.getAgentID(),
-                returnedAgent.getAgentID()
-        );
+        assertEquals(storedAgent.getAgentID(), returnedAgent.getAgentID());
         assertEquals(storedAgent.getName(), returnedAgent.getName());
-        assertEquals(
-                storedAgent.getDate_of_birth(),
-                returnedAgent.getDate_of_birth()
-        );
-        assertEquals(
-                storedAgent.getDate_of_death(),
-                returnedAgent.getDate_of_death()
-        );
+        assertEquals(storedAgent.getDate_of_birth(), returnedAgent.getDate_of_birth());
+        assertEquals(storedAgent.getDate_of_death(), returnedAgent.getDate_of_death());
         assertEquals(storedAgent.getNotes(), returnedAgent.getNotes());
+        assertEquals(storedAgent.getStatus(), returnedAgent.getStatus());
     }
 
     @Test
@@ -1034,7 +1116,8 @@ class SQLiteDataStoreTest {
                         "Secret7",
                         "1975-07-13",
                         null,
-                        ""
+                        "",
+                        Agent.Statuses.ACTIVE
                 )
         );
 
@@ -1044,36 +1127,20 @@ class SQLiteDataStoreTest {
                 "SecretSeven",
                 "1974-07-13",
                 "2004-04-09",
-                "MIA"
-                );
+                "MIA",
+                Agent.Statuses.DEAD
+        );
 
         Agent returnedAgent = store.updateAgent(updatedAgent);
 
         assertNotNull(returnedAgent);
-        assertEquals(
-                storedAgent.getAgentID(),
-                returnedAgent.getAgentID()
-        );
-        assertEquals(
-                storedFacility2.getFacilityID(),
-                returnedAgent.getFacilityID()
-        );
-        assertEquals(
-                updatedAgent.getName(),
-                returnedAgent.getName()
-                );
-        assertEquals(
-                updatedAgent.getDate_of_birth(),
-                returnedAgent.getDate_of_birth()
-                );
-        assertEquals(
-                updatedAgent.getDate_of_death(),
-                returnedAgent.getDate_of_death()
-        );
-        assertEquals(
-                updatedAgent.getNotes(),
-                returnedAgent.getNotes()
-                );
+        assertEquals(storedAgent.getAgentID(), returnedAgent.getAgentID());
+        assertEquals(storedFacility2.getFacilityID(), returnedAgent.getFacilityID());
+        assertEquals(updatedAgent.getName(), returnedAgent.getName());
+        assertEquals(updatedAgent.getDate_of_birth(), returnedAgent.getDate_of_birth());
+        assertEquals(updatedAgent.getDate_of_death(), returnedAgent.getDate_of_death());
+        assertEquals(updatedAgent.getNotes(), returnedAgent.getNotes());
+        assertEquals(Agent.Statuses.DEAD, returnedAgent.getStatus());
     }
 
     @Test
@@ -1217,5 +1284,163 @@ class SQLiteDataStoreTest {
 
         assertNotNull(messageList);
         assertTrue(messageList.isEmpty());
+    }
+
+    @Test
+    void listAgentsForFacilityReturnsAgents() {
+        Facility facility = store.listFacilities().getFirst();
+
+        Agent agent1 = store.addAgent(
+                new Agent(
+                        facility.getFacilityID(),
+                        "Facility Agent One",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
+        );
+
+        Agent agent2 = store.addAgent(
+                new Agent(
+                        facility.getFacilityID(),
+                        "Facility Agent Two",
+                        "1991-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
+        );
+
+        List<Agent> agents =
+                store.listAgentsForFacility(facility.getFacilityID());
+
+        assertTrue(agents.stream()
+                .anyMatch(a -> a.getAgentID() == agent1.getAgentID()));
+
+        assertTrue(agents.stream()
+                .anyMatch(a -> a.getAgentID() == agent2.getAgentID()));
+    }
+
+    @Test
+    void listMissionsForFacilityReturnsMissions() {
+        Facility facility = store.listFacilities().getFirst();
+
+        Mission mission1 = store.addMission(
+                new Mission(
+                        "Facility Mission One",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
+        );
+
+        Mission mission2 = store.addMission(
+                new Mission(
+                        "Facility Mission Two",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.LONDON
+                )
+        );
+
+        List<Mission> missions =
+                store.listMissionsForFacility(facility.getFacilityID());
+
+        assertTrue(missions.stream()
+                .anyMatch(m -> m.getMissionID() == mission1.getMissionID()));
+
+        assertTrue(missions.stream()
+                .anyMatch(m -> m.getMissionID() == mission2.getMissionID()));
+    }
+
+    @Test
+    void listMissionHistoryForAgentReturnsPastMissions() {
+        Facility facility = store.listFacilities().getFirst();
+
+        Mission mission = store.addMission(
+                new Mission(
+                        "Historical Mission",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
+        );
+
+        Agent agent = store.addAgent(
+                new Agent(
+                        facility.getFacilityID(),
+                        "Historical Agent",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
+        );
+
+        store.assignAgentToMission(
+                agent.getAgentID(),
+                mission.getMissionID()
+        );
+
+        store.unassignAgentFromMission(
+                agent.getAgentID(),
+                mission.getMissionID()
+        );
+
+        List<Mission> history =
+                store.listMissionHistoryForAgent(agent.getAgentID());
+
+        assertTrue(history.stream()
+                .anyMatch(m -> m.getMissionID() == mission.getMissionID()));
+    }
+
+    @Test
+    void getCountryReturnsNullForMissingID() {
+        assertNull(store.getCountry(-1));
+    }
+
+    @Test
+    void assignInactiveAgentToMissionThrowsException() {
+        Facility facility = store.listFacilities().getFirst();
+
+        Mission mission = store.addMission(
+                new Mission(
+                        "Inactive Agent Test",
+                        facility.getFacilityID(),
+                        true,
+                        Mission.Rules.MOSCOW
+                )
+        );
+
+        Agent agent = store.addAgent(
+                new Agent(
+                        facility.getFacilityID(),
+                        "Inactive Agent",
+                        "1990-01-01",
+                        null,
+                        "Test",
+                        Agent.Statuses.ACTIVE
+                )
+        );
+
+        Agent inactiveAgent = new Agent(
+                agent.getAgentID(),
+                agent.getFacilityID(),
+                agent.getName(),
+                agent.getDate_of_birth(),
+                null,
+                agent.getNotes(),
+                Agent.Statuses.INACTIVE
+        );
+
+        store.updateAgent(inactiveAgent);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                store.assignAgentToMission(
+                        agent.getAgentID(),
+                        mission.getMissionID()
+                )
+        );
     }
 }
