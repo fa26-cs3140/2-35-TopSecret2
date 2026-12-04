@@ -67,13 +67,20 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     """;
 
             String missionsInitSql = """
-                    CREATE TABLE IF NOT EXISTS missions (
-                        mission_ID INTEGER PRIMARY KEY AUTOINCREMENT,
-                        facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
-                        title TEXT NOT NULL,
-                        UNIQUE (mission_ID, facility_ID)
-                    )
-                    """;
+                CREATE TABLE IF NOT EXISTS missions (
+                    mission_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                    facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
+                    title TEXT NOT NULL,
+        
+                    status TEXT NOT NULL
+                        CHECK (status IN ('Active', 'Inactive')),
+        
+                    rules TEXT NOT NULL
+                        CHECK (rules IN ('MOSCOW', 'LONDON')),
+        
+                    UNIQUE (mission_ID, facility_ID)
+                )
+                """;
 
             String briefsInitSql = """
                     CREATE TABLE IF NOT EXISTS briefs (
@@ -86,19 +93,26 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     """;
 
             String agentsInitSql = """
-                    CREATE TABLE IF NOT EXISTS agents (
-                        agent_ID INTEGER PRIMARY KEY AUTOINCREMENT,
-                        facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
-                        name TEXT NOT NULL,
-                        date_of_birth TEXT NOT NULL,
-                        date_of_death TEXT,
-                        notes TEXT,
-                        CHECK (
-                            date_of_death IS NULL
-                            OR date_of_death >= date_of_birth
-                        )
+                CREATE TABLE IF NOT EXISTS agents (
+                    agent_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                    facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    date_of_birth TEXT NOT NULL,
+                    date_of_death TEXT,
+                    notes TEXT,
+                    status TEXT NOT NULL
+                        CHECK (status IN ('ACTIVE', 'INACTIVE', 'DEAD')),
+                    CHECK (
+                        date_of_death IS NULL
+                        OR date_of_death >= date_of_birth
+                    ),
+                    CHECK (
+                        (status = 'DEAD' AND date_of_death IS NOT NULL)
+                        OR
+                        (status IN ('ACTIVE', 'INACTIVE') AND date_of_death IS NULL)
                     )
-                    """;
+                )
+                """;
             String missionAgentsInitSql = """
                     CREATE TABLE IF NOT EXISTS mission_agents (
                         agent_ID INTEGER NOT NULL REFERENCES agents(agent_ID) ON DELETE CASCADE,
@@ -106,6 +120,13 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                         PRIMARY KEY (agent_ID, mission_ID)
                     )
                     """;
+            String agentsMissionsHistoryInitSql = """
+                CREATE TABLE IF NOT EXISTS agents_missions_history (
+                    agent_ID INTEGER NOT NULL REFERENCES agents(agent_ID) ON DELETE CASCADE,
+                    mission_ID INTEGER NOT NULL REFERENCES missions(mission_ID) ON DELETE CASCADE,
+                    PRIMARY KEY (agent_ID, mission_ID)
+                )
+                """;
 
             String messagesInitSql = """
                     CREATE TABLE IF NOT EXISTS messages (
@@ -148,6 +169,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                 statement.execute(briefsInitSql);
                 statement.execute(agentsInitSql);
                 statement.execute(missionAgentsInitSql);
+                statement.execute(agentsMissionsHistoryInitSql);
                 statement.execute(messagesInitSql);
             }
 
@@ -279,23 +301,29 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     private void importAgentsTsvReader(BufferedReader reader, String header) throws IOException {
         String[] cols = header.strip().split("\t");
 
-        if (cols.length != 4
+        if (cols.length != 5
                 || !cols[0].equals("name")
                 || !cols[1].equals("date_of_birth")
                 || !cols[2].equals("facility_ID")
-                || !cols[3].equals("mission_ID")) {
+                || !cols[3].equals("mission_ID")
+                || !cols[4].equals("status")) {
             throw new IllegalArgumentException("Invalid agents.tsv header.");
         }
 
         String agentSql = """
-            INSERT INTO agents (name, date_of_birth, facility_ID)
-            VALUES (?, ?, ?)
-            """;
+        INSERT INTO agents (name, date_of_birth, facility_ID, status)
+        VALUES (?, ?, ?, ?)
+        """;
 
         String missionAgentSql = """
-            INSERT INTO mission_agents (agent_ID, mission_ID)
-            VALUES (?, ?)
-            """;
+        INSERT INTO mission_agents (agent_ID, mission_ID)
+        VALUES (?, ?)
+        """;
+
+        String historySql = """
+        INSERT OR IGNORE INTO agents_missions_history (agent_ID, mission_ID)
+        VALUES (?, ?)
+        """;
 
         boolean originalAutoCommit;
 
@@ -313,7 +341,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                          connection.prepareStatement(
                                  agentSql, Statement.RETURN_GENERATED_KEYS);
                  PreparedStatement missionAgentStatement =
-                         connection.prepareStatement(missionAgentSql)) {
+                         connection.prepareStatement(missionAgentSql);
+                 PreparedStatement historyStatement =
+                         connection.prepareStatement(historySql)) {
 
                 String line;
 
@@ -324,7 +354,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
 
                     String[] fields = line.split("\t", -1);
 
-                    if (fields.length != 4) {
+                    if (fields.length != 5) {
                         throw new IllegalArgumentException(
                                 "Invalid agent TSV row: " + line);
                     }
@@ -336,9 +366,17 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                         }
                     }
 
+                    Agent.Statuses status = Agent.Statuses.valueOf(fields[4]);
+
+                    if (status != Agent.Statuses.ACTIVE) {
+                        throw new IllegalArgumentException(
+                                "Only active agents can be imported with a mission assignment.");
+                    }
+
                     agentStatement.setString(1, fields[0]);
                     agentStatement.setString(2, fields[1]);
                     agentStatement.setInt(3, Integer.parseInt(fields[2]));
+                    agentStatement.setString(4, status.name());
 
                     agentStatement.executeUpdate();
 
@@ -349,11 +387,17 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                         }
 
                         int agentID = keys.getInt(1);
+                        int missionID = Integer.parseInt(fields[3]);
 
+                        // Insert current assignment
                         missionAgentStatement.setInt(1, agentID);
-                        missionAgentStatement.setInt(2, Integer.parseInt(fields[3]));
-
+                        missionAgentStatement.setInt(2, missionID);
                         missionAgentStatement.executeUpdate();
+
+                        // Record assignment in mission history
+                        historyStatement.setInt(1, agentID);
+                        historyStatement.setInt(2, missionID);
+                        historyStatement.executeUpdate();
                     }
                 }
 
@@ -400,15 +444,17 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public Mission addMission(Mission mission) {
         String sql = """
-            INSERT INTO missions (title, facility_ID)
-            VALUES (?, ?)
-            """;
+        INSERT INTO missions (title, facility_ID, status, rules)
+        VALUES (?, ?, ?, ?)
+        """;
 
         try (PreparedStatement pstmt = connection.prepareStatement(
                 sql, Statement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setString(1, mission.getTitle());
             pstmt.setInt(2, mission.getFacilityID());
+            pstmt.setString(3, mission.isActive() ? "Active" : "Inactive");
+            pstmt.setString(4, mission.getRulesType().name());
 
             pstmt.executeUpdate();
 
@@ -417,7 +463,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     return new Mission(
                             keys.getInt(1),
                             mission.getTitle(),
-                            mission.getFacilityID()
+                            mission.getFacilityID(),
+                            mission.isActive(),
+                            mission.getRulesType()
                     );
                 }
             }
@@ -426,7 +474,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
 
         } catch (SQLException e) {
             throw new IllegalArgumentException(
-                    "Failed to add mission. model.Facility may not exist", e);
+                    "Failed to add mission. Facility may not exist.", e);
         }
     }
 
@@ -441,25 +489,58 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     public Mission updateMission(Mission mission) {
         String sql = """
         UPDATE missions
-        SET title = ?, facility_ID = ?
+        SET title = ?, facility_ID = ?, status = ?
         WHERE mission_ID = ?
         """;
 
-        try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+        String deleteAssignmentsSql = """
+        DELETE FROM mission_agents
+        WHERE mission_ID = ?
+        """;
 
-            pstmt.setString(1, mission.getTitle());
-            pstmt.setInt(2, mission.getFacilityID());
-            pstmt.setInt(3, mission.getMissionID());
+        try {
+            connection.setAutoCommit(false);
 
-            if (pstmt.executeUpdate() == 0) {
-                throw new IllegalArgumentException("Mission does not exist.");
+            try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+                pstmt.setString(1, mission.getTitle());
+                pstmt.setInt(2, mission.getFacilityID());
+                pstmt.setString(3, mission.isActive() ? "Active" : "Inactive");
+                pstmt.setInt(4, mission.getMissionID());
+
+                if (pstmt.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Mission does not exist.");
+                }
             }
 
+            // Remove existing agent assignments if the mission is inactive
+            if (!mission.isActive()) {
+                try (PreparedStatement pstmt =
+                             connection.prepareStatement(deleteAssignmentsSql)) {
+                    pstmt.setInt(1, mission.getMissionID());
+                    pstmt.executeUpdate();
+                }
+            }
+
+            connection.commit();
             return mission;
 
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackException) {
+                e.addSuppressed(rollbackException);
+            }
+
             throw new IllegalArgumentException(
-                    "Failed to update mission. model.Facility may not exist", e);
+                    "Failed to update mission. Facility may not exist.", e);
+
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                throw new IllegalStateException(
+                        "Failed to restore database auto-commit mode.", e);
+            }
         }
     }
 
@@ -473,8 +554,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public List<Agent> listAgents() {
         String sql = """
-            SELECT * FROM agents
-            """;
+                SELECT * FROM agents
+                """;
 
         List<Agent> agents = new ArrayList<>();
 
@@ -488,7 +569,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                         rs.getString("name"),
                         rs.getString("date_of_birth"),
                         rs.getString("date_of_death"),
-                        rs.getString("notes")
+                        rs.getString("notes"),
+                        Agent.Statuses.valueOf(rs.getString("status"))
                 );
 
                 agents.add(agent);
@@ -597,7 +679,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                             rs.getString("name"),
                             rs.getString("date_of_birth"),
                             rs.getString("date_of_death"),
-                            rs.getString("notes")
+                            rs.getString("notes"),
+                            Agent.Statuses.valueOf(rs.getString("status"))
                     );
                 }
             }
@@ -611,8 +694,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public Agent getAgentByName(String name) {
         String sql = """
-                SELECT * FROM agents WHERE name = ?;
-                """;
+            SELECT * FROM agents WHERE name = ?;
+            """;
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, name);
@@ -622,15 +705,16 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     return new Agent(
                             results.getInt("agent_ID"),
                             results.getInt("facility_ID"),
-                            name,
+                            results.getString("name"),
                             results.getString("date_of_birth"),
                             results.getString("date_of_death"),
-                            results.getString("notes")
+                            results.getString("notes"),
+                            Agent.Statuses.valueOf(results.getString("status"))
                     );
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     "Error retrieving agent with name: " + name, e);
         }
 
@@ -718,8 +802,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     public Agent addAgent(Agent agent) {
         String sql = """
             INSERT INTO agents (facility_ID, name,
-                                date_of_birth, date_of_death, notes)
-            VALUES (?, ?, ?, ?, ?)
+                                date_of_birth, date_of_death, notes, status)
+            VALUES (?, ?, ?, ?, ?, ?)
             """;
 
         try (PreparedStatement pstmt = connection.prepareStatement(
@@ -730,6 +814,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
             pstmt.setString(3, agent.getDate_of_birth());
             pstmt.setString(4, agent.getDate_of_death());
             pstmt.setString(5, agent.getNotes());
+            pstmt.setString(6, agent.getStatus().name());
 
             pstmt.executeUpdate();
 
@@ -741,7 +826,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                             agent.getName(),
                             agent.getDate_of_birth(),
                             agent.getDate_of_death(),
-                            agent.getNotes()
+                            agent.getNotes(),
+                            agent.getStatus()
                     );
                 }
             }
@@ -750,7 +836,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
 
         } catch (SQLException e) {
             throw new IllegalArgumentException(
-                    "Failed to add model.Agent. Facility may not exist.", e);
+                    "Failed to add Agent. Facility may not exist.", e);
         }
     }
 
@@ -764,30 +850,63 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public Agent updateAgent(Agent agent) {
         String sql = """
-        UPDATE agents
-        SET facility_ID = ?, name = ?,
-            date_of_birth = ?, date_of_death = ?, notes = ?
+            UPDATE agents
+            SET facility_ID = ?, name = ?,
+                date_of_birth = ?, date_of_death = ?,
+                notes = ?, status = ?
+            WHERE agent_ID = ?
+            """;
+
+        String deleteAssignmentsSql = """
+        DELETE FROM mission_agents
         WHERE agent_ID = ?
         """;
 
-        try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+        try {
+            connection.setAutoCommit(false);
 
-            pstmt.setInt(1, agent.getFacilityID());
-            pstmt.setString(2, agent.getName());
-            pstmt.setString(3, agent.getDate_of_birth());
-            pstmt.setString(4, agent.getDate_of_death());
-            pstmt.setString(5, agent.getNotes());
-            pstmt.setInt(6, agent.getAgentID());
+            try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+                pstmt.setInt(1, agent.getFacilityID());
+                pstmt.setString(2, agent.getName());
+                pstmt.setString(3, agent.getDate_of_birth());
+                pstmt.setString(4, agent.getDate_of_death());
+                pstmt.setString(5, agent.getNotes());
+                pstmt.setString(6, agent.getStatus().name());
+                pstmt.setInt(7, agent.getAgentID());
 
-            if (pstmt.executeUpdate() == 0) {
-                throw new IllegalArgumentException("Agent does not exist.");
+                if (pstmt.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Agent does not exist.");
+                }
             }
 
+            if (agent.getStatus() != Agent.Statuses.ACTIVE) {
+                try (PreparedStatement pstmt =
+                             connection.prepareStatement(deleteAssignmentsSql)) {
+                    pstmt.setInt(1, agent.getAgentID());
+                    pstmt.executeUpdate();
+                }
+            }
+
+            connection.commit();
             return agent;
 
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackException) {
+                e.addSuppressed(rollbackException);
+            }
+
             throw new IllegalArgumentException(
-                    "Failed to update model.Agent. Facility may not exist.", e);
+                    "Failed to update Agent. Facility may not exist.", e);
+
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                throw new IllegalStateException(
+                        "Failed to restore database auto-commit mode.", e);
+            }
         }
     }
 
@@ -1198,7 +1317,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                 Mission mission = new Mission(
                         rs.getInt("mission_ID"),
                         rs.getString("title"),
-                        rs.getInt("facility_ID")
+                        rs.getInt("facility_ID"),
+                        rs.getString("status").equals("Active"),
+                        Mission.Rules.valueOf(rs.getString("rules"))
                 );
 
                 missions.add(mission);
@@ -1219,9 +1340,10 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public Mission getMission(int id) {
         String sql = """
-            SELECT * FROM missions
-            WHERE mission_ID = ?
-            """;
+        SELECT mission_ID, title, facility_ID, status, rules
+        FROM missions
+        WHERE mission_ID = ?
+        """;
 
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
             pstmt.setInt(1, id);
@@ -1231,7 +1353,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     return new Mission(
                             rs.getInt("mission_ID"),
                             rs.getString("title"),
-                            rs.getInt("facility_ID")
+                            rs.getInt("facility_ID"),
+                            rs.getString("status").equals("Active"),
+                            Mission.Rules.valueOf(rs.getString("rules"))
                     );
                 }
             }
@@ -1246,25 +1370,32 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     @Override
     public void assignAgentToMission(int agentID, int missionID) {
         String agentCheckSql = """
-            SELECT 1 FROM agents WHERE agent_ID = ?
-            """;
+        SELECT status FROM agents WHERE agent_ID = ?
+        """;
 
         String missionCheckSql = """
-            SELECT 1 FROM missions WHERE mission_ID = ?
-            """;
+        SELECT status FROM missions WHERE mission_ID = ?
+        """;
 
         String assignmentCheckSql = """
-            SELECT 1 FROM mission_agents
-            WHERE agent_ID = ? AND mission_ID = ?
-            """;
+        SELECT 1 FROM mission_agents
+        WHERE agent_ID = ? AND mission_ID = ?
+        """;
 
         String insertSql = """
-            INSERT INTO mission_agents (agent_ID, mission_ID)
-            VALUES (?, ?)
-            """;
+        INSERT INTO mission_agents (agent_ID, mission_ID)
+        VALUES (?, ?)
+        """;
+
+        String historyInsertSql = """
+        INSERT OR IGNORE INTO agents_missions_history (agent_ID, mission_ID)
+        VALUES (?, ?)
+        """;
 
         try {
-            // Check whether the agent exists
+            connection.setAutoCommit(false);
+
+            // Check whether the agent exists and is active
             try (PreparedStatement pstmt = connection.prepareStatement(agentCheckSql)) {
                 pstmt.setInt(1, agentID);
 
@@ -1272,16 +1403,26 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     if (!rs.next()) {
                         throw new IllegalArgumentException("Agent does not exist.");
                     }
+
+                    if (!"ACTIVE".equals(rs.getString("status"))) {
+                        throw new IllegalArgumentException(
+                                "Cannot assign an inactive or dead agent to a mission.");
+                    }
                 }
             }
 
-            // Check whether the mission exists
+            // Check whether the mission exists and is active
             try (PreparedStatement pstmt = connection.prepareStatement(missionCheckSql)) {
                 pstmt.setInt(1, missionID);
 
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (!rs.next()) {
                         throw new IllegalArgumentException("Mission does not exist.");
+                    }
+
+                    if (!"Active".equals(rs.getString("status"))) {
+                        throw new IllegalArgumentException(
+                                "Cannot assign an agent to an inactive mission.");
                     }
                 }
             }
@@ -1299,15 +1440,42 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                 }
             }
 
-            // Insert the new assignment
+            // Insert the current assignment
             try (PreparedStatement pstmt = connection.prepareStatement(insertSql)) {
                 pstmt.setInt(1, agentID);
                 pstmt.setInt(2, missionID);
                 pstmt.executeUpdate();
             }
 
-        } catch (SQLException e) {
+            // Record the assignment in mission history
+            try (PreparedStatement pstmt = connection.prepareStatement(historyInsertSql)) {
+                pstmt.setInt(1, agentID);
+                pstmt.setInt(2, missionID);
+                pstmt.executeUpdate();
+            }
+
+            connection.commit();
+
+        } catch (SQLException | RuntimeException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackException) {
+                e.addSuppressed(rollbackException);
+            }
+
+            if (e instanceof IllegalArgumentException) {
+                throw (IllegalArgumentException) e;
+            }
+
             throw new IllegalStateException("Failed to assign agent to mission.", e);
+
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                throw new IllegalStateException(
+                        "Failed to restore database auto-commit mode.", e);
+            }
         }
     }
 
@@ -1370,7 +1538,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     Mission mission = new Mission(
                             rs.getInt("mission_ID"),
                             rs.getString("title"),
-                            rs.getInt("facility_ID")
+                            rs.getInt("facility_ID"),
+                            rs.getString("status").equals("Active"),
+                            Mission.Rules.valueOf(rs.getString("rules"))
                     );
 
                     missions.add(mission);
@@ -1408,7 +1578,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                             rs.getString("name"),
                             rs.getString("date_of_birth"),
                             rs.getString("date_of_death"),
-                            rs.getString("notes")
+                            rs.getString("notes"),
+                            Agent.Statuses.valueOf(rs.getString("status"))
                     );
 
                     agents.add(agent);
@@ -1729,7 +1900,8 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                             rs.getString("name"),
                             rs.getString("date_of_birth"),
                             rs.getString("date_of_death"),
-                            rs.getString("notes")
+                            rs.getString("notes"),
+                            Agent.Statuses.valueOf(rs.getString("status"))
                     );
 
                     agents.add(agent);
@@ -1762,7 +1934,9 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     Mission mission = new Mission(
                             rs.getInt("mission_ID"),
                             rs.getString("title"),
-                            rs.getInt("facility_ID")
+                            rs.getInt("facility_ID"),
+                            rs.getString("status").equals("Active"),
+                            Mission.Rules.valueOf(rs.getString("rules"))
                     );
 
                     missions.add(mission);
@@ -1772,6 +1946,43 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
         } catch (SQLException e) {
             throw new IllegalStateException(
                     "Failed to retrieve missions for facility: " + facilityID, e);
+        }
+
+        return missions;
+    }
+
+    @Override
+    public List<Mission> listMissionHistoryForAgent(int agentID) {
+        String sql = """
+        SELECT m.*
+        FROM missions m
+        JOIN agents_missions_history amh
+            ON m.mission_ID = amh.mission_ID
+        WHERE amh.agent_ID = ?
+        """;
+
+        List<Mission> missions = new ArrayList<>();
+
+        try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+            pstmt.setInt(1, agentID);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    Mission mission = new Mission(
+                            rs.getInt("mission_ID"),
+                            rs.getString("title"),
+                            rs.getInt("facility_ID"),
+                            rs.getString("status").equals("Active"),
+                            Mission.Rules.valueOf(rs.getString("rules"))
+                    );
+
+                    missions.add(mission);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Failed to retrieve mission history for agent: " + agentID, e);
         }
 
         return missions;
