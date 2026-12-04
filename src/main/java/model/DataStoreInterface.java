@@ -248,4 +248,6 @@ public interface DataStoreInterface {
     List<Agent> listAgentsForFacility(int facilityID);
 
     List<Mission> listMissionsForFacility(int facilityID);
+
+    List<Mission> listMissionHistoryForAgent(int agentID);
 }
