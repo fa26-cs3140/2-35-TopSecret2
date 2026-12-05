@@ -1,7 +1,3 @@
-// Integration tests for the model layer: a real SQLiteDataStore on a
-// temporary database working together with the real Facility, Mission,
-// Brief and Agent classes and the seeded dataset TSVs. Nothing is mocked.
-// Run: .\gradlew test --tests "model.ModelSQLiteDataStoreIntegrationTest" --console=plain
 
 package model;
 
@@ -40,7 +36,9 @@ class ModelSQLiteDataStoreTest {
 
     @AfterEach
     void tearDown() {
-        store.close();
+        if (store != null) {
+            store.close();
+        }
     }
 
     // ---------- Helpers ----------
@@ -51,12 +49,18 @@ class ModelSQLiteDataStoreTest {
                 name,
                 "1990-01-01",
                 null,
-                "integration test agent"));
+                "integration test agent",
+                Agent.Statuses.ACTIVE
+        ));
     }
 
     private Mission newMission(Facility facility, String title) {
-        return store.addMission(
-                new Mission(title, facility.getFacilityID()));
+        return store.addMission(new Mission(
+                title,
+                facility.getFacilityID(),
+                true,
+                Mission.Rules.MOSCOW
+        ));
     }
 
     private static boolean hasAgent(List<Agent> agents, Agent agent) {
@@ -74,7 +78,7 @@ class ModelSQLiteDataStoreTest {
                 .filter(a -> a.getName().equals(name))
                 .findFirst()
                 .orElseThrow(() ->
-                        new AssertionError("seeded agent missing: " + name));
+                        new AssertionError("Seeded agent missing: " + name));
     }
 
     // ---------- Seeded Dataset ----------
@@ -101,21 +105,21 @@ class ModelSQLiteDataStoreTest {
     void seededDataOnlyReferencesExistingRecords() {
         for (Mission mission : store.listMissions()) {
             assertNotNull(store.getFacility(mission.getFacilityID()),
-                    "mission " + mission.getMissionID() + " has no facility");
+                    "Mission " + mission.getMissionID() + " has no facility");
         }
 
         for (Brief brief : store.listBriefs()) {
             assertNotNull(store.getMission(brief.getMissionID()),
-                    "brief " + brief.getBriefID() + " has no mission");
+                    "Brief " + brief.getBriefID() + " has no mission");
         }
 
         for (Agent agent : store.listAgents()) {
             assertNotNull(store.getFacility(agent.getFacilityID()),
-                    "agent " + agent.getName() + " has no facility");
+                    "Agent " + agent.getName() + " has no facility");
 
             assertFalse(
                     store.listMissionsForAgent(agent.getAgentID()).isEmpty(),
-                    "agent " + agent.getName() + " has no mission");
+                    "Agent " + agent.getName() + " has no mission");
         }
     }
 
@@ -251,7 +255,10 @@ class ModelSQLiteDataStoreTest {
         store.updateMission(new Mission(
                 mission.getMissionID(),
                 "New Title",
-                outpost.getFacilityID()));
+                outpost.getFacilityID(),
+                true,
+                mission.getRulesType()
+        ));
 
         Mission updated = store.getMission(mission.getMissionID());
 
@@ -298,7 +305,44 @@ class ModelSQLiteDataStoreTest {
                 store.listAgentsForMission(drop.getMissionID()), agent));
 
         assertNotNull(store.getAgentByID(agent.getAgentID()),
-                "agent record must not be deleted");
+                "Agent record must not be deleted");
+    }
+
+    @Test
+    void missionHistoryKeepsUniqueMissionsAfterUnassignment() {
+        Agent agent = newAgent(headquarters, "History Agent");
+
+        Mission first = newMission(headquarters, "First Mission");
+        Mission second = newMission(outpost, "Second Mission");
+
+        store.assignAgentToMission(
+                agent.getAgentID(), first.getMissionID());
+
+        store.assignAgentToMission(
+                agent.getAgentID(), second.getMissionID());
+
+        store.unassignAgentFromMission(
+                agent.getAgentID(), first.getMissionID());
+
+        // Reassigning the same mission must not duplicate its history.
+        store.assignAgentToMission(
+                agent.getAgentID(), first.getMissionID());
+
+        store.unassignAgentFromMission(
+                agent.getAgentID(), first.getMissionID());
+
+        List<Mission> history =
+                store.listMissionHistoryForAgent(agent.getAgentID());
+
+        assertEquals(2, history.size());
+        assertTrue(hasMission(history, first));
+        assertTrue(hasMission(history, second));
+
+        List<Mission> current =
+                store.listMissionsForAgent(agent.getAgentID());
+
+        assertEquals(1, current.size());
+        assertEquals(second.getMissionID(), current.get(0).getMissionID());
     }
 
     @Test
@@ -339,15 +383,21 @@ class ModelSQLiteDataStoreTest {
         Mission mission = newMission(headquarters, "Real Mission");
 
         assertThrows(IllegalArgumentException.class,
-                () -> store.addMission(
-                        new Mission("Orphan Mission", 999_999)));
+                () -> store.addMission(new Mission(
+                        "Orphan Mission",
+                        999_999,
+                        true,
+                        Mission.Rules.MOSCOW
+                )));
 
         assertThrows(IllegalArgumentException.class,
-                () -> store.updateMission(
-                        new Mission(
-                                mission.getMissionID(),
-                                "Moved",
-                                999_999)));
+                () -> store.updateMission(new Mission(
+                        mission.getMissionID(),
+                        "Moved",
+                        999_999,
+                        true,
+                        mission.getRulesType()
+                )));
 
         Mission unchanged = store.getMission(mission.getMissionID());
 
@@ -395,5 +445,8 @@ class ModelSQLiteDataStoreTest {
                 "Saved Brief",
                 store.listBriefsForMission(mission.getMissionID())
                         .get(0).getTitle());
+
+        assertTrue(hasMission(
+                store.listMissionHistoryForAgent(agent.getAgentID()), mission));
     }
 }
