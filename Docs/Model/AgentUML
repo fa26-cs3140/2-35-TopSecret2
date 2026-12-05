@@ -1,19 +1,17 @@
 model.Agent
+Agent
 -----------------------------------------------------
 - agentID: int
 - facilityID: int
-- missionID: Integer
 - name: String
 - date_of_birth: String
 - date_of_death: String
 - notes: String
+- status: Statuses
 -----------------------------------------------------
-+ model.Agent(missionID: Integer, facilityID: int, name: String,
-        date_of_birth: String, date_of_death: String, notes: String)
-+ model.Agent(agentID: int, missionID: Integer, facilityID: int, name: String,
-        date_of_birth: String, date_of_death: String, notes: String)
++ Agent(facilityID: int, name: String, date_of_birth: String, date_of_death: String, notes: String, status: Statuses)
++ Agent(agentID: int, facilityID: int, name: String, date_of_birth: String, date_of_death: String, notes: String, status: Statuses)
 + getFacilityID(): int
-+ getMissionID(): Integer
 + getAgentID(): int
 + getNotes(): String
 + getDate_of_death(): String
@@ -21,3 +19,12 @@ model.Agent
 + getDate_of_birth(): String
 + setDate_of_birth(date_of_birth: String): void
 + getName(): String
++ getStatus(): Statuses
++ setStatus(status: Statuses): void
+
+<<enumeration>>
+Statuses
+-----------------------------------------------------
+ACTIVE
+INACTIVE
+DEAD
