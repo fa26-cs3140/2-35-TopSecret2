@@ -1,0 +1,88 @@
+
+CREATE TABLE IF NOT EXISTS users (
+    user_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE
+)
+
+CREATE TABLE IF NOT EXISTS logs (
+    log_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_ID INTEGER  NOT NULL REFERENCES users(user_ID),
+    action INTEGER NOT NULL,
+    record TEXT NOT NULL,
+    time TEXT NOT NULL
+)
+
+CREATE TABLE IF NOT EXISTS facilities (
+facility_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+country_ID INTEGER REFERENCES countries(country_ID),
+name TEXT NOT NULL UNIQUE,
+abbreviation TEXT NOT NULL UNIQUE
+)
+
+CREATE TABLE IF NOT EXISTS missions (
+    mission_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+
+    status TEXT NOT NULL
+        CHECK (status IN ('Active', 'Inactive')),
+
+    rules TEXT NOT NULL
+        CHECK (rules IN ('MOSCOW', 'LONDON')),
+
+    UNIQUE (mission_ID, facility_ID)
+)
+
+CREATE TABLE IF NOT EXISTS briefs (
+    brief_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    mission_ID INTEGER NOT NULL REFERENCES missions(mission_ID) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    date TEXT NOT NULL,
+    content TEXT NOT NULL
+)
+
+CREATE TABLE IF NOT EXISTS agents (
+    agent_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    facility_ID INTEGER NOT NULL REFERENCES facilities(facility_ID) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    date_of_birth TEXT NOT NULL,
+    date_of_death TEXT,
+    notes TEXT,
+    status TEXT NOT NULL
+        CHECK (status IN ('ACTIVE', 'INACTIVE', 'DEAD')),
+    CHECK (
+        date_of_death IS NULL
+        OR date_of_death >= date_of_birth
+    ),
+    CHECK (
+        (status = 'DEAD' AND date_of_death IS NOT NULL)
+        OR
+        (status IN ('ACTIVE', 'INACTIVE') AND date_of_death IS NULL)
+    )
+)
+
+CREATE TABLE IF NOT EXISTS mission_agents (
+    agent_ID INTEGER NOT NULL REFERENCES agents(agent_ID) ON DELETE CASCADE,
+    mission_ID INTEGER NOT NULL REFERENCES missions(mission_ID) ON DELETE CASCADE,
+    PRIMARY KEY (agent_ID, mission_ID)
+)
+
+String agentsMissionsHistoryInitSql = """
+    CREATE TABLE IF NOT EXISTS agents_missions_history (
+        agent_ID INTEGER NOT NULL REFERENCES agents(agent_ID) ON DELETE CASCADE,
+        mission_ID INTEGER NOT NULL REFERENCES missions(mission_ID) ON DELETE CASCADE,
+        PRIMARY KEY (agent_ID, mission_ID)
+    )
+
+CREATE TABLE IF NOT EXISTS messages (
+    message_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_user_ID INTEGER NOT NULL REFERENCES users(user_ID) ON DELETE CASCADE,
+    recipient_agent_ID INTEGER NOT NULL REFERENCES agents(agent_ID) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    read_status INTEGER NOT NULL
+)
+
+CREATE TABLE IF NOT EXISTS countries (
+    country_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+)
