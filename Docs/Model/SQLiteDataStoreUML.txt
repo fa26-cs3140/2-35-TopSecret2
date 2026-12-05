@@ -1,15 +1,38 @@
 SQLiteDataStore
 -----------------------------------------------------
 - DATABASE_URL: String {static, final}
-- databaseUrl: String
+- databaseUrl: String {final}
 - connection: Connection
 -----------------------------------------------------
 + SQLiteDataStore()
-- SQLiteDataStore(databaseUrl: String)
++ SQLiteDataStore(databaseUrl: String)
 + initDatabase(): void
 + importDatasetTsv(fileName: String, table: String): void
+- importTsvReader(reader: BufferedReader, table: String): void
+- importAgentsTsvReader(reader: BufferedReader, header: String): void
 + close(): void
 + addMission(mission: Mission): Mission
++ updateMission(mission: Mission): Mission
++ listAgents(): List<Agent>
++ listFacilities(): List<Facility>
++ listBriefs(): List<Brief>
++ getAgentByID(id: int): Agent
++ getAgentByName(name: String): Agent
++ getFacility(id: int): Facility
++ getBrief(id: int): Brief
++ addAgent(agent: Agent): Agent
++ updateAgent(agent: Agent): Agent
++ addFacility(facility: Facility): Facility
++ updateFacility(facility: Facility): Facility
++ addBrief(brief: Brief): Brief
++ updateBrief(brief: Brief): Brief
++ listLogs(): List<LoggedAction>
++ listLogs(userID: int): List<LoggedAction>
++ addLog(log: LoggedAction): LoggedAction
++ listUsers(): List<User>
++ getUserByID(userID: int): User
++ getUserByName(username: String): User
++ addUser(user: User): User
 + listMissions(): List<Mission>
 + getMission(id: int): Mission
 + assignAgentToMission(agentID: int, missionID: int): void
@@ -17,29 +40,6 @@ SQLiteDataStore
 + listMissionsForAgent(agentID: int): List<Mission>
 + listAgentsForMission(missionID: int): List<Agent>
 + listBriefsForMission(missionID: int): List<Brief>
-+ listAgents(): List<Agent>
-+ getAgentByID(id: int): Agent
-+ addAgent(agent: Agent): Agent
-+ listFacilities(): List<Facility>
-+ getFacility(id: int): Facility
-+ addFacility(facility: Facility): Facility
-+ listBriefs(): List<Brief>
-+ getBrief(id: int): Brief
-+ addBrief(brief: Brief): Brief
-+ listLogs(): List<LoggedAction>
-+ listLogs(userID: int): List<LoggedAction>
-+ addLog(log: LoggedAction): LoggedAction
-+ listUsers(): ListUser>
-+ getUserByID(userID: int): User
-+ getUserByName(username: String): User
-+ addUser(user: User): User
-- importTsvReader(reader: BufferedReader, table: String): void
-- importAgentsTsvReader(reader: BufferedReader, header: String): void
-+ updateMission(mission: Mission): Mission
-+ getAgentByName(name: String): Agent
-+ updateAgent(agent: Agent): Agent
-+ updateFacility(facility: Facility): Facility
-+ updateBrief(brief: Brief): Brief
 + addMessage(newMessage: Message): Message
 + updateMessage(newMessage: Message): Message
 + listMessagesForAgent(recipient: Agent): List<Message>
@@ -48,3 +48,6 @@ SQLiteDataStore
 + listCountries(): List<Country>
 + updateCountry(country: Country): Country
 + listFacilitiesForCountry(countryID: int): List<Facility>
++ listAgentsForFacility(facilityID: int): List<Agent>
++ listMissionsForFacility(facilityID: int): List<Mission>
++ listMissionHistoryForAgent(agentID: int): List<Mission>
