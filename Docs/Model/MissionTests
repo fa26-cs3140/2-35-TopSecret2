@@ -1,14 +1,24 @@
-Scenario: constructorStoresMissionFields | model.User creates a mission without an explicit mission ID
-GIVEN user creates a model.Mission with title "model.Mission 1" and facility ID 1
-WHEN the model.Mission object is initialized
-THEN the mission's ID is -1, and it contains the expected title and facility ID
+Scenario: constructorStoresMissionFields | Verify a mission is initialized without an explicit ID, with inactive status and LONDON rules.
+GIVEN a mission with title "model.Mission 1", facility ID 1, inactive status, and LONDON rules
+WHEN the Mission object is initialized
+THEN the mission ID is -1 and its title, facility ID, active status, and rules type match the supplied values
 
-Scenario: constructorStoresMissionFields1 | model.User creates a mission with an explicit mission ID
-GIVEN user creates a model.Mission with mission ID 5, title "model.Mission 1", and facility ID 1
-WHEN the model.Mission object is initialized
-THEN the mission contains the expected mission ID, title, and facility ID
+Scenario: constructorStoresMissionFields1 | Verify a mission is initialized with an explicit ID, active status, and LONDON rules.
+GIVEN a mission with ID 5, title "model.Mission 1", facility ID 1, active status, and LONDON rules
+WHEN the Mission object is initialized
+THEN its mission ID, title, facility ID, active status, and rules type match the supplied values
 
-Scenario: constructorStoresMissionFields2 | model.User creates multiple missions with different details
-GIVEN user creates two model.Mission objects with titles "model.Mission 1" and "model.Mission 2" and facility IDs 1 and 3, respectively
-WHEN both model.Mission objects are initialized
-THEN each mission contains its expected mission ID of -1, title, and facility ID independently
+Scenario: constructorStoresMissionFields2 | Verify multiple missions are initialized with independent fields and rules.
+GIVEN two missions with different titles, facility IDs, active statuses, and rules types
+WHEN both Mission objects are initialized
+THEN each mission has an ID of -1 and its other fields match the supplied values independently
+
+Scenario: setIsActiveTest | Verify a mission's active status can be changed.
+GIVEN a mission initialized with inactive status
+WHEN setIsActive is called first with true and then with false
+THEN the mission's active status changes to true and then back to false
+
+Scenario: getRulesTypeTest | Verify the mission's rules type is returned correctly.
+GIVEN a mission initialized with LONDON rules
+WHEN getRulesType is called
+THEN the returned rules type is LONDON
