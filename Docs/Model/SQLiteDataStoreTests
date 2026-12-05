@@ -1,195 +1,264 @@
-Scenario: listMissionsReturnsMissions | User retrieves the list of missions
-GIVEN user calls method SQLiteDataStore.listMissions()
-WHEN user requests the list of missions
-THEN user receives a non-empty list of missions
+Scenario: listMissionsReturnsMissions | Verify the data store returns the seeded missions.
+GIVEN a newly initialized SQLiteDataStore with its seeded dataset
+WHEN listMissions is called
+THEN the returned mission list is not empty
 
-Scenario: listFacilitiesReturnsFacilities | User retrieves the list of facilities
-GIVEN user calls method SQLiteDataStore.listFacilities()
-WHEN user requests the list of facilities
-THEN user receives a non-empty list of facilities
+Scenario: getMissionReturnsNullForMissingId | Verify retrieving a mission with a nonexistent ID returns null.
+GIVEN a newly initialized SQLiteDataStore
+WHEN getMission is called with ID -1
+THEN the returned mission is null
 
-Scenario: listBriefsReturnsBriefs | User retrieves the list of briefs
-GIVEN user calls method SQLiteDataStore.listBriefs()
-WHEN user requests the list of briefs
-THEN user receives a non-empty list of briefs
+Scenario: initDatabaseCanBeCalledAgain | Verify database initialization can be called again without throwing an exception.
+GIVEN an initialized SQLiteDataStore containing seeded records
+WHEN initDatabase is called again
+THEN no exception is thrown and the mission, facility, brief, and agent lists are not empty
 
-Scenario: listAgentsReturnsAgents | User retrieves the list of agents
-GIVEN user calls method SQLiteDataStore.listAgents()
-WHEN user requests the list of agents
-THEN user receives a non-empty list of agents
+Scenario: closeDatabase | Verify closing the database repeatedly is safe and prevents further queries.
+GIVEN an initialized SQLiteDataStore
+WHEN close is called twice and listMissions is called afterward
+THEN the second close does not throw an exception and listMissions throws an IllegalStateException
 
-Scenario: listUsersReturnsUsers | User retrieves the list of users
-GIVEN user calls method SQLiteDataStore.listUsers()
-WHEN user requests the list of users
-THEN user receives a non-empty list of users
+Scenario: listFacilitiesReturnsFacilities | Verify the data store returns the seeded facilities.
+GIVEN a newly initialized SQLiteDataStore
+WHEN listFacilities is called
+THEN the returned facility list is not empty
 
-Scenario: listLogsReturnsLogs | User retrieves the list of logs
-GIVEN user calls method SQLiteDataStore.listLogs()
-WHEN user requests the list of logs
-THEN user receives a non-empty list of logs
-Initializing the database
+Scenario: listBriefsReturnsBriefs | Verify the data store returns the seeded briefs.
+GIVEN a newly initialized SQLiteDataStore
+WHEN listBriefs is called
+THEN the returned brief list is not empty
 
-Scenario: initDatabaseCanBeCalledAgain | User initializes the database more than once
-GIVEN user has an initialized database
-WHEN user calls method SQLiteDataStore.initDatabase() again
-THEN the method completes without throwing an exception, and the database continues to contain missions, facilities, briefs, and agents
-Retrieving records by ID
+Scenario: listAgentsReturnsAgents | Verify the data store returns the seeded agents.
+GIVEN a newly initialized SQLiteDataStore
+WHEN listAgents is called
+THEN the returned agent list is not empty
 
-Scenario: getMissionReturnsNullForMissingId | User requests a mission with a nonexistent ID
-GIVEN user calls method SQLiteDataStore.getMission()
-WHEN user passes the ID -1
-THEN user receives null
+Scenario: listUsersReturnsUsers | Verify the data store returns stored users.
+GIVEN a data store initialized with two users
+WHEN listUsers is called
+THEN the returned user list is not empty
 
-Scenario: getFacilityReturnsNullForNonExistingId | User requests a facility with a nonexistent ID
-GIVEN user calls method SQLiteDataStore.getFacility()
-WHEN user passes the ID -1
-THEN user receives null
+Scenario: listLogsReturnsLogs | Verify the data store returns stored audit logs.
+GIVEN a data store initialized with two audit logs
+WHEN listLogs is called
+THEN the returned log list is not empty
 
-Scenario: getBriefReturnsNullForNonExistingId | User requests a brief with a nonexistent ID
-GIVEN user calls method SQLiteDataStore.getBrief()
-WHEN user passes the ID -1
-THEN user receives null
+Scenario: getFacilityReturnsNullForNonExistingId | Verify retrieving a facility with a nonexistent ID returns null.
+GIVEN a newly initialized SQLiteDataStore
+WHEN getFacility is called with ID -1
+THEN the returned facility is null
 
-Scenario: getAgentReturnsNullForNonExistingId | User requests an agent with a nonexistent ID
-GIVEN user calls method SQLiteDataStore.getAgent()
-WHEN user passes the ID -1
-THEN user receives null
+Scenario: getBriefReturnsNullForNonExistingId | Verify retrieving a brief with a nonexistent ID returns null.
+GIVEN a newly initialized SQLiteDataStore
+WHEN getBrief is called with ID -1
+THEN the returned brief is null
 
-Scenario: getFacilityReturnsExistingFacility | User requests an existing facility
-GIVEN user calls methods SQLiteDataStore.listFacilities() and SQLiteDataStore.getFacility()
-WHEN user passes the ID of an existing facility
-THEN user receives the facility with matching ID, name, and abbreviation
+Scenario: getAgentReturnsNullForNonExistingId | Verify retrieving an agent with a nonexistent ID returns null.
+GIVEN a newly initialized SQLiteDataStore
+WHEN getAgentByID is called with ID -1
+THEN the returned agent is null
 
-Scenario: getBriefReturnsExistingBrief | User requests an existing brief
-GIVEN user calls methods SQLiteDataStore.listBriefs() and SQLiteDataStore.getBrief()
-WHEN user passes the ID of an existing brief
-THEN user receives the brief with matching brief ID, mission ID, title, date, and content
+Scenario: getFacilityReturnsExistingFacility | Verify retrieving an existing facility returns its stored fields.
+GIVEN a data store containing at least one facility
+WHEN the first facility is retrieved by its ID
+THEN the returned facility is not null and its ID, name, and abbreviation match the original record
 
-Scenario: getAgentReturnsExistingAgent | User requests an existing agent
-GIVEN user calls methods SQLiteDataStore.listAgents() and SQLiteDataStore.getAgent()
-WHEN user passes the ID of an existing agent
-THEN user receives the agent with matching agent ID, mission ID, facility ID, name, date of birth, date of death, and notes
+Scenario: getBriefReturnsExistingBrief | Verify retrieving an existing brief returns its stored fields.
+GIVEN a data store containing at least one brief
+WHEN the first brief is retrieved by its ID
+THEN the returned brief is not null and its ID, mission ID, title, date, and content match the original record
 
-Scenario: getMissionReturnsExistingMission | User requests an existing mission
-GIVEN user calls methods SQLiteDataStore.listMissions() and SQLiteDataStore.getMission()
-WHEN user passes the ID of an existing mission
-THEN user receives the mission with matching mission ID, title, and facility ID
+Scenario: getAgentReturnsExistingAgent | Verify retrieving an existing agent returns its stored fields.
+GIVEN a data store containing at least one agent
+WHEN the first agent is retrieved by its ID
+THEN the returned agent is not null and its ID, facility ID, name, dates of birth and death, and notes match the original record
 
-Scenario: getUserByIDReturnsExistingUser | User requests an existing user
-GIVEN user calls methods SQLiteDataStore.listUsers() and SQLiteDataStore.getUser()
-WHEN user passes the ID of an existing user
-THEN user receives the user with matching user ID and username
+Scenario: getMissionReturnsExistingMission | Verify retrieving an existing mission returns its stored fields.
+GIVEN a data store containing at least one mission
+WHEN the first mission is retrieved by its ID
+THEN the returned mission is not null and its ID, title, and facility ID match the original record
 
-Scenario: listLogsReturnsExistingLogs | User retrieves logs for a specific user
-GIVEN user calls method SQLiteDataStore.listLogs()
-WHEN user passes the ID of an existing user
-THEN user receives the logs associated with that user, where each log's user ID matches the specified user ID
-Adding records
+Scenario: getUserByIDReturnsExistingUser | Verify retrieving an existing user by ID returns its stored fields.
+GIVEN a data store containing users
+WHEN the first user is retrieved by its ID
+THEN the returned user is not null and its ID and username match the original record
 
-Scenario: addFacilityInsertsCorrectly | User adds a new facility
-GIVEN user creates a new Facility with name "f1" and abbreviation "ab1"
-WHEN user calls method SQLiteDataStore.addFacility()
-THEN the facility is inserted into the database and the returned facility contains the expected facility ID, name, and abbreviation
-AND user can retrieve the inserted facility using SQLiteDataStore.getFacility()
+Scenario: listLogsReturnsExistingLogs | Verify retrieving logs for a user returns only that user's logs.
+GIVEN a user with stored audit logs
+WHEN listLogs is called with that user's ID
+THEN every returned log belongs to the specified user
 
-Scenario: addBriefInsertsCorrectly | User adds a new brief
-GIVEN user creates a new Brief with mission ID 1, title "b1", date "1990-03-12", and content "content 1"
-WHEN user calls method SQLiteDataStore.addBrief()
-THEN the brief is inserted into the database and the returned brief contains the expected brief ID, mission ID, title, date, and content
-AND user can retrieve the inserted brief using SQLiteDataStore.getBrief()
+Scenario: addFacilityInsertsCorrectly | Verify a facility is inserted and can be retrieved from the database.
+GIVEN a facility with a name, abbreviation, and country ID
+WHEN addFacility is called and the inserted facility is retrieved by its generated ID
+THEN both returned records are not null and the facility's ID, name, and abbreviation match the inserted record
 
-Scenario: addAgentInsertsCorrectly | User adds a new agent
-GIVEN user creates a new Agent with mission ID 1, facility ID 1, name "a1", date of birth "1990-02-01", date of death "2000-02-01", and notes "note1"
-WHEN user calls method SQLiteDataStore.addAgent()
-THEN the agent is inserted into the database and the returned agent contains the expected agent ID, mission ID, facility ID, name, date of birth, date of death, and notes
-AND user can retrieve the inserted agent using SQLiteDataStore.getAgent()
+Scenario: addBriefInsertsCorrectly | Verify a brief is inserted and can be retrieved from the database.
+GIVEN a brief with a mission ID, title, date, and content
+WHEN addBrief is called and the inserted brief is retrieved by its generated ID
+THEN both returned records are not null and the brief's ID, mission ID, title, date, and content match the inserted record
 
-Scenario: addMissionInsertsCorrectly | User adds a new mission
-GIVEN user creates a new Mission with title "test1title" and facility ID 1
-WHEN user calls method SQLiteDataStore.addMission()
-THEN the mission is inserted into the database and the returned mission contains the expected mission ID, title, and facility ID
-AND user can retrieve the inserted mission using SQLiteDataStore.getMission()
+Scenario: addAgentInsertsCorrectly | Verify an agent is inserted and can be retrieved with its status.
+GIVEN an agent with a facility ID, name, dates of birth and death, notes, and DEAD status
+WHEN addAgent is called and the inserted agent is retrieved by its generated ID
+THEN both returned records are not null and all agent fields, including status and ID, match the inserted record
 
-Scenario: addLogInsertsCorrectly | User adds a new log entry
-GIVEN user retrieves an existing user and records the original number of logs associated with that user
-WHEN user creates a LoggedAction with date and time "2024-10-25" and record "Agents", then calls method SQLiteDataStore.addLog()
-THEN the returned log contains the expected user ID, action, date and time, and record
-AND the number of logs associated with that user increases by one
+Scenario: addMissionInsertsCorrectly | Verify a mission is inserted and can be retrieved from the database.
+GIVEN a mission with a title, facility ID, active status, and MOSCOW rules
+WHEN addMission is called and the inserted mission is retrieved by its generated ID
+THEN both returned records are not null and the mission's ID, title, facility ID, active status, and rules type match the inserted record
 
-Scenario: addUserInsertsCorrectly | User adds a new user
-GIVEN user creates a new User with username "testUser1"
-WHEN user calls method SQLiteDataStore.addUser()
-THEN the returned user contains the expected username
-AND user can retrieve the inserted user using SQLiteDataStore.getUser(), which returns the expected user ID and username
+Scenario: addLogInsertsCorrectly | Verify an audit log is inserted and increases the user's log count.
+GIVEN a user with an existing number of audit logs
+WHEN a new audit log is added for that user
+THEN the returned log is not null, its user, action, date, and record match the supplied values, and the user's log count increases by one
 
-Case assignAgentToMissionSuccessfully: Attempts to assign an agent to a
-mission and verifies the the assignment was made successfully
+Scenario: addUserInsertsCorrectly | Verify a user is inserted and can be retrieved by ID.
+GIVEN a user with username "testUser1"
+WHEN addUser is called and the inserted user is retrieved by its generated ID
+THEN the returned user is not null and its ID and username match the inserted record
 
-Case assignAgentToMultipleMissions: Attempts to assign 2 missions to a
-an agent and verifies that the assignment was successful
+Scenario: assignAgentToMissionSuccessfully | Verify an agent can be assigned to an existing mission.
+GIVEN an existing mission and a newly created agent belonging to the mission's facility
+WHEN assignAgentToMission is called
+THEN no exception is thrown and the mission's assigned-agent list contains the agent
 
-Case assignAgentsFromDifferentFacilitiesToMission: Creates 2 agents, each
-assigned to a different facility and attempts to assign both to a mission
+Scenario: assignAgentToMultipleMissions | Verify one agent can be assigned to multiple missions.
+GIVEN one agent and two missions belonging to the same facility
+WHEN the agent is assigned to both missions
+THEN the agent's mission list contains both missions
 
-Case assignAgentToMissionRejectsDuplicateAssignment: Attempts to assign an
-agent to a mission it's already assigned to. It verifies that this fails
+Scenario: assignAgentsFromDifferentFacilitiesToMission | Verify agents from different facilities can be assigned to the same mission.
+GIVEN a mission operated by one facility and two agents belonging to different facilities
+WHEN both agents are assigned to the mission
+THEN the mission's assigned-agent list contains both agents
 
-Case unassignAgentFromMissionSuccessfully: Attempts to unassign a mission
-from an agent and checks for success
+Scenario: assignAgentToMissionRejectsDuplicateAssignment | Verify duplicate agent-to-mission assignments are rejected.
+GIVEN an agent already assigned to an existing mission
+WHEN the same agent is assigned to that mission again
+THEN an IllegalArgumentException is thrown
 
-Case listMissionsForAgentReturnsAssignedMissions: Verifies correct return
-when requesting a mission list for an agent
+Scenario: unassignAgentFromMissionSuccessfully | Verify an agent can be removed from a mission.
+GIVEN an agent assigned to an existing mission
+WHEN unassignAgentFromMission is called
+THEN the mission's assigned-agent list no longer contains the agent
 
-Case listAgentsForMissionReturnsAssignedAgents: Verifies correct return
-when requesting an agent list for a mission
+Scenario: listMissionsForAgentReturnsAssignedMissions | Verify retrieving an agent's assignments returns all assigned missions.
+GIVEN an agent assigned to two missions
+WHEN listMissionsForAgent is called for that agent
+THEN the returned list contains both missions
 
-Case listBriefsForMissionReturnsBriefs: Verifies newly stored briefs for
-a mission are returned in the mission's brief list
+Scenario: listAgentsForMissionReturnsAssignedAgents | Verify retrieving a mission's team returns all assigned agents.
+GIVEN a mission with two assigned agents
+WHEN listAgentsForMission is called for that mission
+THEN the returned list contains both agents
 
-Case getUserByNameReturnsExistingUser: Verifies that getUserByName returns
-the correct user identified by the passed username
+Scenario: listBriefsForMissionReturnsBriefs | Verify retrieving a mission's briefs returns its briefs and an empty list for a mission without briefs.
+GIVEN one mission with two briefs and another mission without briefs
+WHEN listBriefsForMission is called for both missions
+THEN the first mission's list contains both briefs and the second mission's list is empty
 
-Case addMessageInsertsCorrectly: Verify that a message inserted with
-addMessage is successfully added
+Scenario: getUserByNameReturnsExistingUser | Verify retrieving a user by username returns the matching user.
+GIVEN a data store containing at least one user
+WHEN getUserByName is called with the first user's username
+THEN the returned user is not null and its ID and username match the original record
 
-Case updateMessageModifies: Verifies that a message is properly modified
-when passing it to updateMessage
+Scenario: addMessageInsertsCorrectly | Verify a message is inserted with its sender, recipient, content, and read status.
+GIVEN a message with a sender, recipient agent, content, and unread status
+WHEN addMessage is called
+THEN the returned message is not null and its sender, recipient, content, and read status match the supplied message
 
-Case addCountryInsertsCorrectly: Verifies that a country is properly added
-when it is passed to addCountry
+Scenario: updateMessageModifies | Verify updating a message changes its content and read status in the database.
+GIVEN an existing unread message
+WHEN updateMessage is called with modified content and read status true
+THEN the returned message and the message retrieved from the agent's message list contain the updated content and read status
 
-Case getCountryReturnsCorrectly: Verifies that getCountry returns the
-proper country when passed an ID
+Scenario: addCountryInsertsCorrectly | Verify a country is inserted with a generated ID.
+GIVEN a country named "Wakanda"
+WHEN addCountry is called
+THEN the returned country is not null, its name matches the supplied name, and its country ID is positive
 
-Case updateCountryModifies: Verifies that a country is properly modified
-when passing it to updateCountry
+Scenario: getCountryReturnsCorrectly | Verify retrieving an existing country returns its stored fields.
+GIVEN an inserted country named "Soviet Union"
+WHEN getCountry is called with its generated ID
+THEN the returned country is not null and its ID and name match the inserted country
 
-Case listCountriesValidity: Verifies that listCountries properly returns a
-list of countries in the database
+Scenario: updateCountryModifies | Verify a country can be updated while retaining its ID.
+GIVEN an inserted country
+WHEN updateCountry is called with a country containing the same ID and name
+THEN the returned country is not null and its ID and name match the updated country
 
-Case accessCountryFacilities: Verifies that the correct facilities are
-returned by accessCountryFacilities when given a country ID
+Scenario: listCountriesValidity | Verify the country list contains 196 records.
+GIVEN a newly initialized SQLiteDataStore
+WHEN listCountries is called
+THEN the returned country list contains exactly 196 countries
 
-Case updateMissionModifies: Verifies that a mission is properly modified
-when passing it to updateMission
+Scenario: accessCountryFacilities | Verify facilities can be retrieved by their associated country ID.
+GIVEN an inserted country and a facility associated with that country
+WHEN listFacilitiesForCountry is called with the country's ID
+THEN the returned list is not empty and its first facility matches the inserted facility's ID, name, abbreviation, and country ID
 
-Case getAgentByNameReturnAgent: Verifies that getAgentByName correctly
-returns an existing agent with the passed name
+Scenario: updateMissionModifies | Verify updating a mission changes its title, facility, active status, and rules type.
+GIVEN an existing mission associated with one facility
+WHEN updateMission is called with a new title, a different facility, inactive status, and LONDON rules
+THEN the returned mission is not null and its ID and updated fields match the supplied values
 
-Case getAgentByNameNullForNonexistent: Verifies that getAgentByName
-returns null for a name that isn't in the database for an agent
+Scenario: getAgentByNameReturnAgent | Verify retrieving an agent by name returns its stored fields.
+GIVEN an inserted agent named "Vladimir Putin"
+WHEN getAgentByName is called with that name
+THEN the returned agent is not null and its ID, name, date of birth, date of death, notes, and status match the inserted agent
 
-Case updateAgentModifies: Verifies that an agent is properly modified
-when passing it to updateAgent
+Scenario: getAgentByNameNullForNonexistent | Verify retrieving an agent by a nonexistent name returns null.
+GIVEN a data store without an agent named "Agent T"
+WHEN getAgentByName is called with that name
+THEN the returned agent is null
 
-Case updateFacilityModifies: Verifies that a facility is properly modified
-when passing it to updateFacility
+Scenario: updateAgentModifies | Verify updating an agent changes its facility, personal details, notes, and status.
+GIVEN an existing active agent associated with one facility
+WHEN updateAgent is called with a different facility, updated personal details, notes, and DEAD status
+THEN the returned agent is not null and its ID and updated fields match the supplied values
 
-Case updateBriefsModifies: Verifies that a brief is properly modified
-when passing it to updateBrief
+Scenario: updateFacilityModifies | Verify updating a facility changes its name, abbreviation, and country.
+GIVEN an existing facility associated with one country
+WHEN updateFacility is called with a new name, abbreviation, and a different country ID
+THEN the returned facility is not null and its ID and updated fields match the supplied values
 
-Case messagesListForAgent: Verifies an agent with a message is given a
-list with the proper message
+Scenario: updateBriefsModifies | Verify updating a brief changes its mission ID, title, date, and content.
+GIVEN an existing brief
+WHEN updateBrief is called with updated brief fields
+THEN the returned brief is not null and its ID, mission ID, title, date, and content match the supplied values
 
-Case messagesListEmptyForAgent: Verifies an agent with no messages is
-given an empty message list
+Scenario: messagesListForAgent | Verify retrieving messages for an agent returns its stored message.
+GIVEN an agent and a newly inserted message addressed to that agent
+WHEN listMessagesForAgent is called
+THEN the returned list is not null and not empty, and its first message matches the inserted message's ID, sender, recipient, content, and read status
+
+Scenario: messagesListEmptyForAgent | Verify retrieving messages for an agent with no messages returns an empty list.
+GIVEN an agent with no stored messages
+WHEN listMessagesForAgent is called
+THEN the returned list is not null and empty
+
+Scenario: listAgentsForFacilityReturnsAgents | Verify retrieving agents for a facility returns its inserted agents.
+GIVEN a facility with two newly inserted agents
+WHEN listAgentsForFacility is called with the facility ID
+THEN the returned list contains both agents
+
+Scenario: listMissionsForFacilityReturnsMissions | Verify retrieving missions for a facility returns its inserted missions.
+GIVEN a facility with two newly inserted missions
+WHEN listMissionsForFacility is called with the facility ID
+THEN the returned list contains both missions
+
+Scenario: listMissionHistoryForAgentReturnsPastMissions | Verify an agent's mission history retains a mission after unassignment.
+GIVEN an agent assigned to a mission
+WHEN the agent is unassigned and their mission history is retrieved
+THEN the history contains the previously assigned mission
+
+Scenario: getCountryReturnsNullForMissingID | Verify retrieving a country with a nonexistent ID returns null.
+GIVEN a newly initialized SQLiteDataStore
+WHEN getCountry is called with ID -1
+THEN the returned country is null
+
+Scenario: assignInactiveAgentToMissionThrowsException | Verify an inactive agent cannot be assigned to a mission.
+GIVEN an agent whose status has been updated from ACTIVE to INACTIVE and an existing mission
+WHEN assignAgentToMission is called for that agent and mission
+THEN an IllegalArgumentException is thrown
