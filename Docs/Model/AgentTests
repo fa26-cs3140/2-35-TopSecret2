@@ -1,14 +1,29 @@
-Scenario: testAgent1 | model.User creates an agent with an explicit agent ID
-GIVEN user creates an model.Agent with agent ID 1, mission ID 2, facility ID 3, name "Jack Williams", date of birth "1998-05-01", date of death "2022-11-12", and notes "sample notes1"
-WHEN the model.Agent object is initialized
-THEN the agent contains the expected agent ID, mission ID, facility ID, name, date of birth, date of death, and notes
+Scenario: testAgent1 | Verify an agent is initialized with an explicit agent ID and ACTIVE status.
+GIVEN an agent with agent ID 1, facility ID 3, name "Jack Williams", dates of birth and death, notes, and ACTIVE status
+WHEN the Agent object is initialized
+THEN all agent fields match the supplied values
 
-Scenario: testAgent2 | model.User creates an agent without an explicit agent ID
-GIVEN user creates an model.Agent with mission ID 2, facility ID 3, name "Jack Williams", date of birth "1998-05-01", date of death "2022-11-12", and notes "sample notes1"
-WHEN the model.Agent object is initialized
-THEN the agent's ID is -1, and it contains the expected mission ID, facility ID, name, date of birth, date of death, and notes
+Scenario: testAgent2 | Verify an agent is initialized without an explicit agent ID and with INACTIVE status.
+GIVEN an agent with facility ID 3, name "Jack Williams", dates of birth and death, notes, and INACTIVE status
+WHEN the Agent object is initialized
+THEN the agent ID is -1 and all other fields match the supplied values
 
-Scenario: testAgent3 | model.User creates multiple agents with different details
-GIVEN user creates two model.Agent objects with different IDs, names, dates of birth, dates of death, and notes
-WHEN both model.Agent objects are initialized
-THEN each agent contains its own expected agent ID, name, date of birth, date of death, and notes independently
+Scenario: testAgent3 | Verify multiple agents are initialized with independent fields and statuses.
+GIVEN two agents with different facility IDs, names, dates of birth and death, notes, and statuses
+WHEN both Agent objects are initialized
+THEN each agent has an ID of -1 and its other fields match the supplied values
+
+Scenario: deadAgentStatusTest1 | Verify an agent with a null date of death cannot have ACTIVE status.
+GIVEN an agent with a null date of death and ACTIVE status
+WHEN the Agent object is initialized
+THEN an IllegalArgumentException is thrown
+
+Scenario: deadAgentStatusTest2 | Verify an agent with a null date of death cannot have INACTIVE status.
+GIVEN an agent with a null date of death and INACTIVE status
+WHEN the Agent object is initialized
+THEN an IllegalArgumentException is thrown
+
+Scenario: deadAgentStatusTest3 | Verify an agent with a null date of death can have DEAD status.
+GIVEN an agent with a null date of death and DEAD status
+WHEN the Agent object is initialized
+THEN the Agent object is created without throwing an IllegalArgumentException
