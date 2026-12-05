@@ -1,0 +1,59 @@
+Scenario: seededAgentsAreAssignedToTheirTsvMissions | Verify seeded agents are assigned to their expected TSV missions.
+GIVEN the seeded dataset containing agents Vanguard, Ghost, and Jackal
+WHEN their assigned missions are retrieved
+THEN Vanguard is assigned to mission 1, Ghost to mission 10, and Jackal to mission 58
+
+Scenario: seededDataOnlyReferencesExistingRecords | Verify seeded records reference existing related records.
+GIVEN the seeded dataset containing missions, briefs, agents, and facilities
+WHEN the relationships between these records are checked
+THEN every mission references an existing facility, every brief references an existing mission, and every agent references an existing facility and at least one mission
+
+Scenario: jointOperationKeepsEachAgentsHomeFacility | Verify agents from different facilities can serve the same mission without changing their home facilities.
+GIVEN a mission run by headquarters and two agents belonging to headquarters and an outpost
+WHEN both agents are assigned to the mission
+THEN both agents appear on the mission team, each retains their original facility, and the mission remains associated with headquarters
+
+Scenario: agentCanServeMissionsRunByDifferentFacilities | Verify an agent can serve missions operated by different facilities.
+GIVEN an agent belonging to an outpost and two missions operated by headquarters and the outpost
+WHEN the agent is assigned to both missions
+THEN both missions appear in the agent's assignments, each mission retains its facility, and the agent retains the outpost as their home facility
+
+Scenario: newMissionStartsWithNoBriefsOrAgents | Verify a newly created mission has no assigned briefs or agents.
+GIVEN a newly created mission
+WHEN its briefs and assigned agents are retrieved
+THEN both lists are empty
+
+Scenario: briefsStayWithTheirOwnMission | Verify briefs remain associated with their respective missions.
+GIVEN two missions with two briefs assigned to the first mission and one brief assigned to the second
+WHEN the briefs for each mission and the individual brief records are retrieved
+THEN the first mission has two briefs, the second has one, and each brief retains its original mission ID
+
+Scenario: updatingMissionKeepsBriefsAndAgents | Verify updating a mission preserves its assigned briefs and agents.
+GIVEN a mission with an assigned agent and brief
+WHEN the mission's title and facility are updated
+THEN the updated mission has the new title and facility, retains its brief and agent assignments, and the agent's mission list reflects the updated title
+
+Scenario: unassigningOneMissionKeepsOtherAssignments | Verify unassigning an agent from one mission preserves other assignments and the agent record.
+GIVEN an agent assigned to two missions
+WHEN the agent is unassigned from one mission
+THEN the remaining mission stays assigned, the removed mission no longer lists the agent, and the agent record still exists
+
+Scenario: missionHistoryKeepsUniqueMissionsAfterUnassignment | Verify mission history retains unique missions after unassignment and reassignment.
+GIVEN an agent assigned to two missions, with the first mission subsequently unassigned, reassigned, and unassigned again
+WHEN the agent's mission history and current assignments are retrieved
+THEN mission history contains both missions without duplicates, while current assignments contain only the second mission
+
+Scenario: rejectedAssignmentsDoNotChangeData | Verify invalid and duplicate assignment operations are rejected without changing existing assignments.
+GIVEN an agent assigned to a mission
+WHEN assignments are attempted with an unknown mission ID, an unknown agent ID, or an existing assignment, and an unassignment is attempted with an unknown agent ID
+THEN each operation throws an IllegalArgumentException and the original assignment remains unchanged
+
+Scenario: missionsRequireAnExistingFacility | Verify missions cannot be created or updated with a nonexistent facility.
+GIVEN an existing mission associated with headquarters
+WHEN a mission is added or updated using an unknown facility ID
+THEN both operations throw an IllegalArgumentException and the existing mission retains its original title and facility
+
+Scenario: dataSurvivesReopeningTheDatabase | Verify records and relationships persist after closing and reopening the database.
+GIVEN a mission, agent, assignment, and brief stored in a temporary SQLite database
+WHEN the database is closed and reopened using the same database URL
+THEN mission and agent counts remain unchanged, the assignment and mission history persist, and the brief retains its title
