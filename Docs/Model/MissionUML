@@ -3,9 +3,20 @@ model.Mission
 - missionID: int
 - facilityID: int
 - title: String
+- isActive: boolean
+- rulesType: Rules
 -----------------------------------------------------
-+ model.Mission(title: String, facilityID: int)
-+ model.Mission(missionID: int, title: String, facilityID: int)
++ Mission(title: String, facilityID: int, isActive: boolean, rulesType: Rules)
++ Mission(missionID: int, title: String, facilityID: int, isActive: boolean, rulesType: Rules)
 + getMissionID(): int
 + getTitle(): String
 + getFacilityID(): int
++ isActive(): boolean
++ setIsActive(isActive: boolean): void
++ getRulesType(): Rules
+
+<<enumeration>>
+Rules
+-----------------------------------------------------
+MOSCOW
+LONDON
