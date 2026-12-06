@@ -7,7 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class utilityTest {
+class UtilityTest {
 
     @Test
     void missionToStr() {

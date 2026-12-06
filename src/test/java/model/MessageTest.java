@@ -13,7 +13,8 @@ public class MessageTest {
             "Agent P",
             "2007-08-17",
             null,
-            "");
+            "",
+            Agent.Statuses.ACTIVE);
 
     // Agent with regular IDs but irregular strings
     private Agent sampleAgent2 = new Agent(
@@ -22,7 +23,8 @@ public class MessageTest {
             "",
             "1789-07-14",
             "2152-09-17",
-            "Loves pasta");
+            "Loves pasta",
+            Agent.Statuses.DEAD);
 
     // Agent with regular fields
     private Agent sampleAgent3 = new Agent(
@@ -31,7 +33,8 @@ public class MessageTest {
             "Bond",
             "1962-10-05",
             null,
-            "");
+            "",
+            Agent.Statuses.ACTIVE);
 
     private User sampleUser1 = new User(1, "user1");
     private User sampleUser2 = new User(2, "user2");
