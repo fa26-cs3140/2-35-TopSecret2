@@ -54,6 +54,19 @@ public class WebView {
     }
 
     /**
+     * Generates an HTML page with an unread-message indicator.
+     *
+     * @param title the page title
+     * @param text the page content
+     * @param hasUnread whether the user has unread messages
+     * @return the generated HTML page
+     */
+    public String generateHTML(String title, String text, boolean hasUnread) {
+        // TODO: Implement after writing tests
+        return null;
+    }
+
+    /**
      * Generates the main menu with clickable navigation links.
      *
      * The controller's menu text determines which options
@@ -226,6 +239,20 @@ public class WebView {
                 .append("</p>");
 
         return HTMLUtils.createPage(title, body.toString());
+    }
+
+    /**
+     * Generates a record page with an unread-message indicator.
+     *
+     * @param type the record type
+     * @param id the record ID
+     * @param record the record content
+     * @param hasUnread whether the user has unread messages
+     * @return the generated HTML page
+     */
+    public String readView(String type, int id, String record, boolean hasUnread) {
+        // TODO: Implement after writing tests
+        return null;
     }
 
     private String renderRecord(String type, String record) {
