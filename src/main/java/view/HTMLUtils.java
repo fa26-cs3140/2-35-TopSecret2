@@ -110,9 +110,16 @@ public class HTMLUtils {
     }
 
     /**
-     * @param heading the text of the heading
-     * Generates a heading.
+     * @param title the page title
+     * @param body the page content
+     * @param hasUnread whether the user has unread messages
+     * Creates an HTML page.
      */
+
+    public static String createPage(String title, String body, boolean hasUnread) {
+        // TODO: Implement after writing tests
+        return null;
+    }
     public static String createHeading(String heading) {
         return "<h1>" + escapeHTML(heading) + "</h1>";
     }
