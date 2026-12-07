@@ -4,6 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class AuditLog implements AuditLogInterface {
+    public enum SortType {
+        ASCENDING,
+        DESCENDING
+    }
+
     private DataStoreInterface dataStore;
 
     public AuditLog(DataStoreInterface dataStore) {
