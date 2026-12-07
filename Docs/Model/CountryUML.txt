@@ -1,0 +1,11 @@
+Country
+-----------------------------------------------------
+- countryID: int
+- name: String
+-----------------------------------------------------
++ Country(name: String)
++ Country(countryID: int, name: String)
++ getCountryID(): int
++ getName(): String
++ setCountryID(countryID: int): void
++ setName(name: String): void
