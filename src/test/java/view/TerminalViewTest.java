@@ -1,4 +1,3 @@
-
 package view;
 
 import control.ControllerInterface;
@@ -579,7 +578,7 @@ public class TerminalViewTest {
     @Test
     public void adminCanAddAgent() {
         createView(
-                "alice\npassword\n2\n3\n4\nAgent Name\n1990-01-01\n\nNotes\n5\n13\n"
+                "alice\npassword\n2\n3\n4\nAgent Name\n1990-01-01\n\nNotes\nactive\n5\n13\n"
         );
         mockSuccessfulLogin(true);
 
@@ -593,7 +592,7 @@ public class TerminalViewTest {
         verify(controller).addEntry(
                 "alice",
                 "agents",
-                List.of("4", "Agent Name", "1990-01-01", "", "Notes")
+                List.of("4", "Agent Name", "1990-01-01", "", "Notes", "ACTIVE")
         );
     }
 
@@ -622,7 +621,7 @@ public class TerminalViewTest {
     @Test
     public void adminCanAddMission() {
         createView(
-                "alice\npassword\n4\n3\nMission Title\n7\n5\n13\n"
+                "alice\npassword\n4\n3\nMission Title\n7\nTrue\nmoscow\n5\n13\n"
         );
         mockSuccessfulLogin(true);
 
@@ -636,7 +635,7 @@ public class TerminalViewTest {
         verify(controller).addEntry(
                 "alice",
                 "missions",
-                List.of("Mission Title", "7")
+                List.of("Mission Title", "7", "true", "MOSCOW")
         );
     }
 
@@ -709,7 +708,7 @@ public class TerminalViewTest {
     @Test
     public void adminCanEditAgent() {
         createView(
-                "alice\npassword\n2\n4\n12\n4\nAgent Name\n1990-01-01\n\nNotes\n5\n13\n"
+                "alice\npassword\n2\n4\n12\n4\nAgent Name\n1990-01-01\n\nNotes\nInactive\n5\n13\n"
         );
         mockSuccessfulLogin(true);
 
@@ -725,7 +724,7 @@ public class TerminalViewTest {
                 "alice",
                 "agents",
                 12,
-                List.of("4", "Agent Name", "1990-01-01", "", "Notes")
+                List.of("4", "Agent Name", "1990-01-01", "", "Notes", "INACTIVE")
         );
     }
 
@@ -755,7 +754,7 @@ public class TerminalViewTest {
     @Test
     public void adminCanEditMission() {
         createView(
-                "alice\npassword\n4\n4\n12\nMission Title\n7\n5\n13\n"
+                "alice\npassword\n4\n4\n12\nMission Title\n7\nfalse\nLONDON\n5\n13\n"
         );
         mockSuccessfulLogin(true);
 
@@ -771,7 +770,7 @@ public class TerminalViewTest {
                 "alice",
                 "missions",
                 12,
-                List.of("Mission Title", "7")
+                List.of("Mission Title", "7", "false", "LONDON")
         );
     }
 
