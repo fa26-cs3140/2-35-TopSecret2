@@ -125,6 +125,11 @@ public class Agent {
                     "Agent status must be DEAD when date of death is not null.");
         }
 
+        if (status == Statuses.DEAD && this.date_of_death == null) {
+            throw new IllegalArgumentException(
+                    "Agent status must be DEAD when date of death is not null.");
+        }
+
         this.status = status;
     }
 
