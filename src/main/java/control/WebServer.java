@@ -89,6 +89,7 @@ public class WebServer {
         server.createContext("/messages/new", this::handleMessagesNew);
         server.createContext("/search", this::handleSearch);
         server.createContext("/portraits", this::handlePortraits);
+        server.createContext("/download", this::handleDownload);
         server.start();
     }
 
@@ -180,6 +181,22 @@ public class WebServer {
         try {
             byte[] bytes = page.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.getResponseBody().close();
+        } catch (IOException ignored) {
+        }
+    }
+
+    // Send a 200 JSON body. A failed send means the client
+    // went away, so there is nothing left to do.
+    private void sendJson(HttpExchange exchange, String json, String token) {
+        try {
+            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            if (token != null) {
+                exchange.getResponseHeaders().set("Set-Cookie", "session=" + token + "; Path=/; HttpOnly; Max-Age=1800");
+            }
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
             exchange.sendResponseHeaders(200, bytes.length);
             exchange.getResponseBody().write(bytes);
             exchange.getResponseBody().close();
@@ -579,6 +596,39 @@ public class WebServer {
             return;
         }
         sendPage(exchange, wrapText("Search", controller.searchEntries(username, query), hasUnread), token);
+    }
+
+    // Download (HW8 (f)): a mission's briefs as JSON.
+    // Login required, like the other handlers. Only
+    // type=missions is served; a bad type, a bad id, or
+    // a missing mission gets an error page, never a crash.
+    private void handleDownload(HttpExchange exchange) throws IOException {
+        String token = sessionToken(exchange);
+        String username = sessionUser(token);
+        if (username == null) {
+            sendPage(exchange, LOGIN_PAGE);
+            return;
+        }
+        boolean hasUnread = controller.hasUnreadMessages(username);
+        Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
+        String type = params.getOrDefault("type", "");
+        int id;
+        try {
+            id = Integer.parseInt(params.getOrDefault("id", ""));
+        } catch (NumberFormatException e) {
+            sendPage(exchange, wrapText("Download", "Unknown page.", hasUnread), token);
+            return;
+        }
+        if (!"missions".equals(type)) {
+            sendPage(exchange, wrapText("Download", "Unknown page.", hasUnread), token);
+            return;
+        }
+        String json = controller.downloadBriefsJson(username, id);
+        if ("No mission found with this id".equals(json)) {
+            sendPage(exchange, wrapText("Download", "Unknown page.", hasUnread), token);
+            return;
+        }
+        sendJson(exchange, json, token);
     }
 
     // (c): prefill the mission on an add-brief form. The

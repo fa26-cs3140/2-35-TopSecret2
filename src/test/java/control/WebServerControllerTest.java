@@ -572,4 +572,42 @@ public class WebServerControllerTest {
         assertTrue(response.body().contains("No mission found with this id"));
         verify(controller).readEntry("alice", "missions", 99);
     }
+
+    // HW8 (f): download a mission's briefs as JSON.
+    @Test
+    void downloadRouteReturnsJsonWhenLoggedIn() throws Exception {
+        String cookie = loginAndGetCookie();
+        String json = "{\n  \"title\": \"Op\",\n  \"missionID\": \"1\",\n  \"briefs\": [\n  ]\n}";
+        when(controller.downloadBriefsJson("alice", 1)).thenReturn(json);
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/download?type=missions&id=1"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("application/json"));
+        assertEquals(json, response.body());
+        verify(controller).downloadBriefsJson("alice", 1);
+    }
+
+    @Test
+    void downloadRouteRequiresLogin() throws Exception {
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/download?type=missions&id=1")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertTrue(response.body().contains("<form"));
+        verifyNoInteractions(controller);
+    }
+
+    @Test
+    void downloadRouteUnknownMissionShowsUnknownPage() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.downloadBriefsJson("alice", 99)).thenReturn("No mission found with this id");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/download?type=missions&id=99"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Unknown page."));
+        verify(controller).downloadBriefsJson("alice", 99);
+    }
 }

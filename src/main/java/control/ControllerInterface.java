@@ -45,6 +45,10 @@ public interface ControllerInterface {
     String browseMainMenu(String username, String itemType);
     String listEntries(String username, String itemType);
     String readEntry(String username, String itemType, int id);
+
+    // HW8 (f): a mission's briefs as JSON, for the web
+    // download. Any logged-in user may view a mission.
+    String downloadBriefsJson(String username, int missionID);
     String addEntry(String username, String itemType, List<String> fields);
     // Terminal editing. The store update methods back this;
     // edits are not audit-logged until LoggedAction gains an

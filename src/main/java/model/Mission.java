@@ -61,6 +61,20 @@ public class Mission {
         return rulesType;
     }
 
+    // Escape a value for a JSON string: backslash first,
+    // so the escapes added below are not escaped again.
+    private static String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
+    }
+
     public List<String> getJSONBriefs(List<Brief> briefs) {
         List<String> lineList = new ArrayList<>();
 
@@ -68,7 +82,7 @@ public class Mission {
         lineList.add("{");
 
         // Add mission title to JSON file
-        lineList.add("  \"title\": \"" + title + "\",");
+        lineList.add("  \"title\": \"" + escapeJson(title) + "\",");
 
         // Add mission ID to JSON file
         lineList.add("  \"missionID\": \"" + missionID + "\",");
@@ -83,11 +97,11 @@ public class Mission {
 
             lineList.add("      \"briefID\": " + brief.getBriefID() + ",");
 
-            lineList.add("      \"title\": \"" + brief.getTitle() + "\",");
+            lineList.add("      \"title\": \"" + escapeJson(brief.getTitle()) + "\",");
 
-            lineList.add("      \"date\": \"" + brief.getDate() + "\",");
+            lineList.add("      \"date\": \"" + escapeJson(brief.getDate()) + "\",");
 
-            lineList.add("      \"content\": \"" + brief.getContent() + "\"");
+            lineList.add("      \"content\": \"" + escapeJson(brief.getContent()) + "\"");
 
             if (briefIdx == (briefs.size() - 1)) {
                 lineList.add("    }");

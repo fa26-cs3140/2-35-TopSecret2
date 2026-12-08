@@ -418,6 +418,18 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         }
     }
 
+    // HW8 (f): a mission's briefs as JSON, for the web
+    // download. Any logged-in user may view a mission,
+    // so no admin gate.
+    @Override
+    public String downloadBriefsJson(String username, int missionID) {
+        Mission mission = store.getMission(missionID);
+        if (mission == null) {
+            return "No mission found with this id";
+        }
+        return String.join("\n", mission.getJSONBriefs(store.listBriefsForMission(missionID)));
+    }
+
     @Override
     public String addEntry(String username, String itemType, List<String> fields) {
         if (!access.isAdmin(username)) {

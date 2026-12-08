@@ -268,6 +268,11 @@ public class WebView {
                             "/create?type=briefs&missionID=" + id,
                             "Add Brief"))
                     .append("</p>");
+            body.append("<p>")
+                    .append(HTMLUtils.createLink(
+                            "/download?type=missions&id=" + id,
+                            "Download briefs as JSON"))
+                    .append("</p>");
         }
 
         if (id > 0) {
