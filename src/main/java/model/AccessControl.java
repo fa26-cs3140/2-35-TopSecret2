@@ -13,25 +13,32 @@ public class    AccessControl implements AccessControlInterface {
     private final Set<String> admins;
     private final Set<String> users;
     private final Path rolesFile; //null = in-memory only (used by tests)
+    // Whether the database was empty when this instance was built,
+    // snapshotted before the roles file merges in. A stale roles
+    // file must never make a fresh database look full.
+    private final boolean dbEmptyAtStartup;
+    private boolean registeredSinceStartup;
 
     public AccessControl(Set<String> admins, Set<String> users) {
         this(admins, users, null);
     }
 
     // Persistent variant, used by main: roles load from rolesFile when it
-// exists and save back on every promote/demote. The passed-in sets are
-// the first-run bootstrap: users always merge in (main builds them
-// fresh from the database), the file's admins win once it exists.
+    // exists and save back on every promote/demote. The passed-in sets are
+    // the first-run bootstrap: users always merge in (main builds them
+    // fresh from the database), and the file's admins union with them
+    // instead of overriding them.
     public AccessControl(Set<String> admins, Set<String> users, Path rolesFile) {
         this.rolesFile = rolesFile;
+        this.dbEmptyAtStartup = admins.isEmpty() && users.isEmpty();
         Set<String> loadedAdmins = new HashSet<>();
         Set<String> loadedUsers = new HashSet<>();
         boolean loaded = rolesFile != null
                 && loadRoles(rolesFile, loadedAdmins, loadedUsers);
         this.users = new HashSet<>(users);
         this.users.addAll(loadedUsers);
-        this.admins = loaded && !loadedAdmins.isEmpty()
-                ? new HashSet<>(loadedAdmins) : new HashSet<>(admins);
+        this.admins = new HashSet<>(admins);
+        this.admins.addAll(loadedAdmins);
         if (rolesFile != null && !loaded) {
             saveRoles(); //first run: make the bootstrap durable right away
         }
@@ -121,8 +128,11 @@ public class    AccessControl implements AccessControlInterface {
         if (username == null || users.contains(username)) {
             return;
         }
-        boolean firstUser = users.isEmpty() && admins.isEmpty();
+        // First-ness comes from the database state at startup, not
+        // the merged sets: names in a stale roles file are not users.
+        boolean firstUser = dbEmptyAtStartup && !registeredSinceStartup;
         users.add(username);
+        registeredSinceStartup = true;
         if (firstUser) {
             admins.add(username);
         }
