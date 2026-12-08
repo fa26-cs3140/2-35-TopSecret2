@@ -965,30 +965,31 @@ public class ControllerTest {
     }
 
     @Test
-    void hasUnreadMessagesTrueWhenUnread() throws TopSecretException {
+    void controllerRegistersAsMessageListener() {
+        verify(messages).setMessageListener(controller);
+    }
+
+    @Test
+    void hasUnreadMessagesTrueWhenUnread() {
         Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
-        when(store.listAgents()).thenReturn(List.of(ghost));
-        when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
-                new Message(3, new User(1, "boss"), ghost, "Hello", false),
-                new Message(4, new User(1, "boss"), ghost, "World", true)));
+        controller.onMessageSent(ghost);
         assertTrue(controller.hasUnreadMessages("ghost"));
     }
 
     @Test
     void hasUnreadMessagesFalseWhenAllRead() throws TopSecretException {
         Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
-        when(store.listAgents()).thenReturn(List.of(ghost));
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
                 new Message(3, new User(1, "boss"), ghost, "Hello", true),
                 new Message(4, new User(1, "boss"), ghost, "World", true)));
+        controller.onMessageSent(ghost);
+        assertTrue(controller.hasUnreadMessages("ghost"));
+        controller.onMessageRead(ghost);
         assertFalse(controller.hasUnreadMessages("ghost"));
     }
 
     @Test
-    void hasUnreadMessagesFalseWhenNoMessages() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
-        when(store.listAgents()).thenReturn(List.of(ghost));
-        when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of());
+    void hasUnreadMessagesFalseWhenNoMessages() {
         assertFalse(controller.hasUnreadMessages("ghost"));
     }
 
@@ -998,11 +999,11 @@ public class ControllerTest {
     }
 
     @Test
-    void hasUnreadMessagesFalseWhenStoreThrows() throws TopSecretException {
-        Agent ghost = new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD);
-        when(store.listAgents()).thenReturn(List.of(ghost));
-        when(messages.retrieveMessages(any(Agent.class))).thenThrow(new TopSecretException("store down"));
-        assertFalse(controller.hasUnreadMessages("ghost"));
+    void hasUnreadMessagesFalseWhenStoreThrows() {
+        DataStoreInterface failingStore = mock(DataStoreInterface.class);
+        when(failingStore.listAgents()).thenThrow(new IllegalStateException("store down"));
+        Controller seeded = new Controller(users, access, failingStore, audit, messages, sessions);
+        assertFalse(seeded.hasUnreadMessages("ghost"));
     }
 
     @Test
