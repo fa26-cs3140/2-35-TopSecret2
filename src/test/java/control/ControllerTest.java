@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import model.AccessControlInterface;
 import model.Agent;
+import model.AuditLog;
 import model.AuditLogInterface;
 import model.Brief;
 import model.Country;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -533,9 +535,9 @@ public class ControllerTest {
         when(access.isAdmin("boss")).thenReturn(true);
         when(store.getAgentByID(1)).thenReturn(new Agent(1, 2, "Ghost", "1990-01-01", "2000-01-01", "Notes", Agent.Statuses.DEAD));
         when(store.listAgents()).thenReturn(List.of(
-                new Agent(1, 2, "Ghost", "1990-01-01", null, "Notes", Agent.Statuses.DEAD)));
+                new Agent(1, 2, "Ghost", "1990-01-01", null, "Notes", Agent.Statuses.ACTIVE)));
         assertEquals("1 : Ghost", controller.editEntry("boss", "agents", 1,
-                List.of("2", "Ghost", "1990-01-01", "", "Notes", "DEAD")));
+                List.of("2", "Ghost", "1990-01-01", "", "Notes", "ACTIVE")));
         ArgumentCaptor<Agent> captor = ArgumentCaptor.forClass(Agent.class);
         verify(store).updateAgent(captor.capture());
         assertNull(captor.getValue().getDate_of_death());
@@ -655,6 +657,52 @@ public class ControllerTest {
     void reviewAuditLogEmptyIsEmpty() {
         when(access.isAdmin("boss")).thenReturn(true);
         assertEquals("", controller.reviewAuditLog("boss"));
+    }
+
+    @Test
+    void reviewAuditLogFilteredRefusesNonAdmin() {
+        assertEquals("Not allowed", controller.reviewAuditLog("alice", "boss", "asc"));
+    }
+
+    @Test
+    void reviewAuditLogFilteredUnknownUser() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.listUsers()).thenReturn(List.of(new User(1, "alice")));
+        assertEquals("No user found with this name", controller.reviewAuditLog("boss", "ghost", "desc"));
+    }
+
+    @Test
+    void reviewAuditLogFilteredAscSortsOldestFirst() {
+        User alice = new User(1, "alice");
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.listUsers()).thenReturn(List.of(alice, new User(2, "boss")));
+        when(audit.getLogSpecial(true, alice, AuditLog.SortType.ASCENDING)).thenReturn(List.of(
+                new LoggedAction(LoggedAction.READ, alice, "2026-10-29", "briefs 1"),
+                new LoggedAction(LoggedAction.CREATE, alice, "2026-10-30", "agents 2")));
+        assertEquals("2026-10-29 : alice : read : briefs 1\n2026-10-30 : alice : create : agents 2",
+                controller.reviewAuditLog("boss", "alice", "ASC"));
+    }
+
+    @Test
+    void reviewAuditLogFilteredDescSortsNewestFirst() {
+        User alice = new User(1, "alice");
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(store.listUsers()).thenReturn(List.of(alice, new User(2, "boss")));
+        when(audit.getLogSpecial(true, alice, AuditLog.SortType.DESCENDING)).thenReturn(List.of(
+                new LoggedAction(LoggedAction.CREATE, alice, "2026-10-30", "agents 2"),
+                new LoggedAction(LoggedAction.READ, alice, "2026-10-29", "briefs 1")));
+        assertEquals("2026-10-30 : alice : create : agents 2\n2026-10-29 : alice : read : briefs 1",
+                controller.reviewAuditLog("boss", "alice", "desc"));
+    }
+
+    @Test
+    void reviewAuditLogFilteredNoFilterUserMeansNoFiltering() {
+        when(access.isAdmin("boss")).thenReturn(true);
+        when(audit.getLogSpecial(false, null, AuditLog.SortType.DESCENDING)).thenReturn(List.of(
+                new LoggedAction(LoggedAction.READ, new User(1, "alice"), "2026-10-29", "briefs 1")));
+        assertEquals("2026-10-29 : alice : read : briefs 1",
+                controller.reviewAuditLog("boss", null, "desc"));
+        verify(store, never()).listUsers();
     }
 
     @Test

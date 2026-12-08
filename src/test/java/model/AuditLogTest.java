@@ -7,8 +7,6 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.List;
 
-import static model.AuditLog.SortType.ASCENDING;
-import static model.AuditLog.SortType.DESCENDING;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -141,171 +139,111 @@ class AuditLogTest {
     }
 
     @Test
-    void logSortTestAscending() {
-        User sampleUser1 = new User(
-                1,
-                "smitty_werbenmanjensen"
-        );
+    void getLogSpecialDescendingNewestFirst() {
+        User alice = new User(1, "alice");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "old"),
+                new LoggedAction(0, alice, "2026-01-03T10:00:00", "new"),
+                new LoggedAction(0, alice, "2026-01-02T10:00:00", "mid")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        LoggedAction sampleAction1 = new LoggedAction(
-                1,
-                sampleUser1,
-                "2026-11-20T16:46:20.350122",
-                "Drinking Hat Manual"
-        );
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                false, null, AuditLog.SortType.DESCENDING);
 
-        LoggedAction sampleAction2 = new LoggedAction(
-                0,
-                sampleUser1,
-                "2026-11-20T16:45:54.067758",
-                "Drinking Hat Manual"
-        );
-
-        LoggedAction sampleAction3 = new LoggedAction(
-                1,
-                sampleUser1,
-                "2026-11-20T16:46:43.181749",
-                "Secret Recipes"
-        );
-        ArrayList<LoggedAction> expectedList = new ArrayList<>();
-
-        // This is the sorted order
-        expectedList.add(sampleAction2);
-        expectedList.add(sampleAction1);
-        expectedList.add(sampleAction3);
-
-
-        ArrayList<LoggedAction> inputList = new ArrayList<>();
-
-        inputList.add(sampleAction1);
-        inputList.add(sampleAction2);
-        inputList.add(sampleAction3);
-
-        when(mockDataStore.listLogs()).thenReturn(inputList);
-
-        List<LoggedAction> outputList =
-                testedAuditLog.getLogSpecial(false, null, ASCENDING);
-
-        assertNotNull(outputList);
-
-        assertEquals(expectedList.get(0).getDateTime(), outputList.get(0).getDateTime());
-        assertEquals(expectedList.get(1).getDateTime(), outputList.get(1).getDateTime());
-        assertEquals(expectedList.get(2).getDateTime(), outputList.get(2).getDateTime());
+        assertEquals(List.of("new", "mid", "old"),
+                List.of(result.get(0).getRecord(), result.get(1).getRecord(), result.get(2).getRecord()));
     }
 
     @Test
-    void logSortTestDescending() {
-        User sampleUser1 = new User(
-                1,
-                "smitty_werbenmanjensen"
-        );
+    void getLogSpecialAscendingOldestFirst() {
+        User alice = new User(1, "alice");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-03T10:00:00", "new"),
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "old"),
+                new LoggedAction(0, alice, "2026-01-02T10:00:00", "mid")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        LoggedAction sampleAction1 = new LoggedAction(
-                1,
-                sampleUser1,
-                "2026-11-20T16:46:20.350122",
-                "Drinking Hat Manual"
-        );
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                false, null, AuditLog.SortType.ASCENDING);
 
-        LoggedAction sampleAction2 = new LoggedAction(
-                0,
-                sampleUser1,
-                "2026-11-20T16:45:54.067758",
-                "Drinking Hat Manual"
-        );
-
-        LoggedAction sampleAction3 = new LoggedAction(
-                1,
-                sampleUser1,
-                "2026-11-20T16:46:43.181749",
-                "Secret Recipes"
-        );
-        ArrayList<LoggedAction> expectedList = new ArrayList<>();
-
-        // This is the sorted order
-        expectedList.add(sampleAction3);
-        expectedList.add(sampleAction1);
-        expectedList.add(sampleAction2);
-
-
-        ArrayList<LoggedAction> inputList = new ArrayList<>();
-
-        inputList.add(sampleAction1);
-        inputList.add(sampleAction2);
-        inputList.add(sampleAction3);
-
-        when(mockDataStore.listLogs()).thenReturn(inputList);
-
-        List<LoggedAction> outputList =
-                testedAuditLog.getLogSpecial(false, null, DESCENDING);
-
-        assertNotNull(outputList);
-
-        assertEquals(expectedList.get(0).getDateTime(), outputList.get(0).getDateTime());
-        assertEquals(expectedList.get(1).getDateTime(), outputList.get(1).getDateTime());
-        assertEquals(expectedList.get(2).getDateTime(), outputList.get(2).getDateTime());
+        assertEquals(List.of("old", "mid", "new"),
+                List.of(result.get(0).getRecord(), result.get(1).getRecord(), result.get(2).getRecord()));
     }
 
-    void logFilterTest() {
-        User sampleUser1 = new User(
-                1,
-                "smitty_werbenmanjensen"
-        );
+    @Test
+    void getLogSpecialFilterKeepsOnlyUser() {
+        User alice = new User(1, "alice");
+        User boss = new User(2, "boss");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "alice entry"),
+                new LoggedAction(0, boss, "2026-01-02T10:00:00", "boss entry"),
+                new LoggedAction(1, alice, "2026-01-03T10:00:00", "alice second")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        User sampleUser2 = new User(
-                7,
-                "james_bond"
-        );
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                true, new User(1, "alice"), AuditLog.SortType.ASCENDING);
 
-        LoggedAction sampleAction1 = new LoggedAction(
-                0,
-                sampleUser1,
-                "2026-11-20T16:45:54.067758",
-                "Drinking Hat Manual"
-        );
+        assertEquals(2, result.size());
+        assertEquals("alice entry", result.get(0).getRecord());
+        assertEquals("alice second", result.get(1).getRecord());
+    }
 
-        LoggedAction sampleAction2 = new LoggedAction(
-                1,
-                sampleUser2,
-                "2026-11-20T16:46:20.350122",
-                "Drinking Hat Manual"
-        );
+    @Test
+    void getLogSpecialNullFilterUserReturnsEmpty() {
+        User alice = new User(1, "alice");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "alice entry")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                true, null, AuditLog.SortType.DESCENDING);
 
-        LoggedAction sampleAction3 = new LoggedAction(
-                1,
-                sampleUser2,
-                "2026-11-20T16:46:43.181749",
-                "Secret Recipes"
-        );
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
 
-        ArrayList<LoggedAction> inputList = new ArrayList<>();
+    @Test
+    void getLogSpecialNullUserEntryDoesNotThrow() {
+        User alice = new User(1, "alice");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, null, "2026-01-01T10:00:00", "no user"),
+                new LoggedAction(0, alice, "2026-01-02T10:00:00", "alice entry")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        inputList.add(sampleAction1);
-        inputList.add(sampleAction2);
-        inputList.add(sampleAction3);
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                true, new User(1, "alice"), AuditLog.SortType.ASCENDING);
 
-        when(mockDataStore.listLogs()).thenReturn(inputList);
+        assertEquals(1, result.size());
+        assertEquals("alice entry", result.get(0).getRecord());
+    }
 
-        List<LoggedAction> outputList =
-                testedAuditLog.getLogSpecial(
-                        true,
-                        sampleUser2,
-                        ASCENDING
-                );
+    @Test
+    void getLogSpecialNullFilterEnabledMeansNoFiltering() {
+        User alice = new User(1, "alice");
+        User boss = new User(2, "boss");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "alice entry"),
+                new LoggedAction(0, boss, "2026-01-02T10:00:00", "boss entry")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        assertNotNull(outputList);
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(
+                null, alice, AuditLog.SortType.ASCENDING);
 
-        assertEquals(2, outputList.size());
+        assertEquals(2, result.size());
+    }
 
-        assertEquals(
-                inputList.get(1).getDateTime(),
-                outputList.get(0).getDateTime()
-        );
+    @Test
+    void getLogSpecialNullSortMeansDescending() {
+        User alice = new User(1, "alice");
+        ArrayList<LoggedAction> sampleList = new ArrayList<>(List.of(
+                new LoggedAction(0, alice, "2026-01-01T10:00:00", "old"),
+                new LoggedAction(0, alice, "2026-01-03T10:00:00", "new"),
+                new LoggedAction(0, alice, "2026-01-02T10:00:00", "mid")));
+        when(mockDataStore.listLogs()).thenReturn(sampleList);
 
-        assertEquals(
-                inputList.get(2).getDateTime(),
-                outputList.get(1).getDateTime()
-        );
+        List<LoggedAction> result = testedAuditLog.getLogSpecial(false, null, null);
+
+        assertEquals(List.of("new", "mid", "old"),
+                List.of(result.get(0).getRecord(), result.get(1).getRecord(), result.get(2).getRecord()));
     }
 }

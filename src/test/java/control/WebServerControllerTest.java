@@ -178,6 +178,50 @@ public class WebServerControllerTest {
     }
 
     @Test
+    void auditRouteWithParamsCallsFilteredOverload() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.reviewAuditLog("alice", "boss", "asc"))
+                .thenReturn("2026-10-29 : boss : read : briefs 1");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/audit?user=boss&sort=asc"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("2026-10-29 : boss : read : briefs 1"));
+        assertTrue(response.body().contains("<form"));
+        assertTrue(response.body().contains("name=\"user\""));
+        assertTrue(response.body().contains("name=\"sort\""));
+        assertTrue(response.body().contains("Newest first"));
+        assertTrue(response.body().contains("Oldest first"));
+        verify(controller).reviewAuditLog("alice", "boss", "asc");
+        verify(controller, never()).reviewAuditLog("alice");
+    }
+
+    @Test
+    void auditRouteWithoutParamsDoesNotCallFilteredOverload() throws Exception {
+        String cookie = loginAndGetCookie();
+        when(controller.reviewAuditLog("alice")).thenReturn("2026-10-29 : alice : read : briefs 1");
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/audit"))
+                        .header("Cookie", cookie).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("<form"));
+        verify(controller).reviewAuditLog("alice");
+        verify(controller, never()).reviewAuditLog(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void auditRouteRequiresLogin() throws Exception {
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder().uri(URI.create(base + "/audit?user=boss&sort=asc")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Login"));
+        verifyNoInteractions(controller);
+    }
+
+    @Test
     void createRouteNonAdminShowsNotAllowed() throws Exception {
         String cookie = loginAndGetCookie();
         when(controller.getFormFields("alice", "briefs", 0)).thenReturn(List.of());
