@@ -1,5 +1,8 @@
 package control;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import model.AccessControl;
@@ -8,6 +11,7 @@ import model.DataStoreInterface;
 import model.UserManagerInterface;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,6 +27,9 @@ import static org.mockito.Mockito.when;
 // which menu options and actions each role can actually use.
 // Run: .\gradlew test --tests "control.ControllerAccessControlTest" --console=plain
 public class ControllerAccessControlTest {
+    @TempDir
+    Path tempDir;
+
     private AccessControl access;
     private UserManagerInterface users;
     private DataStoreInterface store;
@@ -133,6 +140,22 @@ public class ControllerAccessControlTest {
         assertTrue(first.showMainMenu("alice").contains("7. Create a new user"));
     }
 
+    // Same first account, but the roles file still names someone
+    // else from another machine: the new user is admin at once.
+    @Test
+    void firstAccountIsAdminImmediatelyWithStaleRolesFile() throws Exception {
+        Path rolesFile = tempDir.resolve("roles.txt");
+        Files.write(rolesFile, List.of("user:ghost", "admin:ghost"));
+        AccessControl stale = new AccessControl(
+                new HashSet<>(), new HashSet<>(), rolesFile);
+        Controller first = new Controller(users, stale, store,
+                mock(AuditLogInterface.class), mock(MessageManager.class), mock(SessionManager.class));
+        assertEquals("Account is created!",
+                first.createFirstAccount("alice", "Pass123", "Pass123"));
+        assertTrue(first.isAdmin("alice"));
+        assertTrue(first.showMainMenu("alice").contains("7. Create a new user"));
+    }
+
     @Test
     void createdUserCanBePromotedImmediately() {
         assertEquals("", controller.createUser("boss", "carol"));
@@ -141,4 +164,3 @@ public class ControllerAccessControlTest {
         assertTrue(controller.isAdmin("carol"));
     }
 }
-

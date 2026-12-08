@@ -140,6 +140,23 @@ public class ControllerSQLiteDataStoreTest {
         assertEquals("Edited Title", store.getBrief(1).getTitle());
     }
 
+    // Verifies the rules-column fix in the store: editing a mission
+    // from MOSCOW to LONDON sticks when read back.
+    @Test
+    void editEntryUpdatesMissionRulesMoscowToLondon() {
+        controller.editEntry("boss", "missions", 1,
+                List.of("Operation Sandtrap", "1", "true", "LONDON"));
+        assertEquals(Mission.Rules.LONDON, store.getMission(1).getRulesType());
+    }
+
+    // Same fix, the other way: LONDON back to MOSCOW.
+    @Test
+    void editEntryUpdatesMissionRulesLondonToMoscow() {
+        controller.editEntry("boss", "missions", 2,
+                List.of("The Munich Lead", "2", "true", "MOSCOW"));
+        assertEquals(Mission.Rules.MOSCOW, store.getMission(2).getRulesType());
+    }
+
     @Test
     void editEntryRejectsUnknownIdOnRealStore() {
         assertEquals("No brief found with this id",
