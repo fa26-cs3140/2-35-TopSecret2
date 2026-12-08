@@ -1,5 +1,8 @@
 package model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class Mission {
     private int missionID, facilityID;
     private String title;
@@ -56,6 +59,49 @@ public class Mission {
 
     public Rules getRulesType() {
         return rulesType;
+    }
+
+    public List<String> getJSONBriefs(List<Brief> briefs) {
+        List<String> lineList = new ArrayList<>();
+
+        //Begin JSON file
+        lineList.add("{");
+
+        // Add mission title to JSON file
+        lineList.add("  \"title\": \"" + title + "\",");
+
+        // Add mission ID to JSON file
+        lineList.add("  \"missionID\": \"" + missionID + "\",");
+
+        // Open list of briefs
+        lineList.add("  \"briefs\": [");
+
+        for (int briefIdx = 0; briefIdx < briefs.size(); briefIdx++) {
+            Brief brief = briefs.get(briefIdx);
+
+            lineList.add("    {");
+
+            lineList.add("      \"briefID\": " + brief.getBriefID() + ",");
+
+            lineList.add("      \"title\": \"" + brief.getTitle() + "\",");
+
+            lineList.add("      \"date\": \"" + brief.getDate() + "\",");
+
+            lineList.add("      \"content\": \"" + brief.getContent() + "\"");
+
+            if (briefIdx == (briefs.size() - 1)) {
+                lineList.add("    }");
+            } else {
+                lineList.add("    },");
+            }
+        }
+
+        lineList.add("  ]");
+
+        lineList.add("}");
+
+        return lineList;
+
     }
 
     public enum Rules {
