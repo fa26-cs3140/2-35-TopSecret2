@@ -587,7 +587,8 @@ public class WebServerControllerTest {
                         .header("Cookie", cookie).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("1. Browse briefs"));
+        // The menu renders as links, so the "1. " prefix is gone.
+        assertTrue(response.body().contains("Browse Briefs"));
         verify(controller).hasUnreadMessages("alice");
     }
 
@@ -600,7 +601,9 @@ public class WebServerControllerTest {
                         .header("Cookie", cookie).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("Title: Op"));
+        // The record renders as labelled fields, so the field and value are separate.
+        assertTrue(response.body().contains("Title:"));
+        assertTrue(response.body().contains("Op"));
         verify(controller).readEntry("alice", "missions", 1);
     }
 
