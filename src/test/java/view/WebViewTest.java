@@ -1,6 +1,11 @@
 package view;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -140,4 +145,131 @@ public class WebViewTest {
         assertTrue(actual.contains("User logged in"));
         assertTrue(actual.contains("Back to Main Menu"));
     }
+
+    @Test
+    public void generateHTMLShowsIndicatorOnEveryPageTypeTest() {
+        WebView view = new WebView();
+
+        assertTrue(view.generateHTML("Main menu", "Browse Agents", true)
+                .contains("Unread Messages"));
+        assertTrue(view.generateHTML("Browse: agents", "1 : James", true)
+                .contains("Unread Messages"));
+        assertTrue(view.generateHTML("Read: agents", "Name: James", true)
+                .contains("Unread Messages"));
+        assertTrue(view.generateHTML("Audit log", "entry", true)
+                .contains("Unread Messages"));
+    }
+
+    @Test
+    public void missionViewLinksToAddBriefWithMissionTest() {
+        WebView view = new WebView();
+
+        String actual = view.readView("missions", 7, "Title: Operation Alpha");
+
+        assertTrue(actual.contains("Add Brief"));
+        assertTrue(actual.contains("/create?type=briefs&amp;missionID=7"));
+    }
+
+    @Test
+    public void addBriefLinkOnlyOnMissionPagesTest() {
+        WebView view = new WebView();
+
+        assertFalse(view.readView("agents", 7, "Name: James").contains("Add Brief"));
+        assertFalse(view.readView("missions", "Title: Operation Alpha").contains("Add Brief"));
+    }
+
+    @Test
+    public void agentViewHasPortraitUploadFormTest() {
+        WebView view = new WebView();
+
+        String actual = view.readView("agents", 5, "Name: James");
+
+        assertTrue(actual.contains("action=\"/portraits\""));
+        assertTrue(actual.contains("method=\"POST\""));
+        assertTrue(actual.contains("enctype=\"multipart/form-data\""));
+        assertTrue(actual.contains("name=\"agentID\""));
+        assertTrue(actual.contains("value=\"5\""));
+        assertTrue(actual.contains("type=\"file\""));
+        assertTrue(actual.contains("name=\"portrait\""));
+    }
+
+    @Test
+    public void uploadFormOnlyOnAgentPagesTest() {
+        WebView view = new WebView();
+
+        assertFalse(view.readView("missions", 5, "Title: Op").contains("/portraits"));
+    }
+
+    @Test
+    public void agentViewShowsSavedPortraitTest(@TempDir Path dir) throws IOException {
+        Files.write(dir.resolve("1.png"), new byte[]{1, 2, 3});
+        WebView view = new WebView(dir);
+
+        String actual = view.readView("agents", 1, "Name: James");
+
+        assertTrue(actual.contains("<img"));
+        assertTrue(actual.contains("/portraits/1.png"));
+    }
+
+    @Test
+    public void agentViewWithoutPortraitHasNoImageTest(@TempDir Path dir) {
+        WebView view = new WebView(dir);
+
+        assertFalse(view.readView("agents", 1, "Name: James").contains("<img"));
+    }
+
+
+    @Test
+    public void generateHTMLWithUnreadMessagesTest() {
+        WebView view = new WebView();
+
+        String actual = view.generateHTML(
+                "Custom Page", "Custom content", true
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("Custom content"));
+        assertTrue(actual.contains("Unread Messages"));
+    }
+
+    @Test
+    public void generateHTMLWithoutUnreadMessagesTest() {
+        WebView view = new WebView();
+
+        String actual = view.generateHTML(
+                "Custom Page", "Custom content", false
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("Custom content"));
+        assertFalse(actual.contains("Unread Messages"));
+    }
+
+    @Test
+    public void readViewWithUnreadMessagesTest() {
+        WebView view = new WebView();
+
+        String actual = view.readView(
+                "agents", 1, "Agent Name: James", true
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("Agent Name: James"));
+        assertTrue(actual.contains("Unread Messages"));
+        assertTrue(actual.contains("Edit this record"));
+    }
+
+    @Test
+    public void readViewWithoutUnreadMessagesTest() {
+        WebView view = new WebView();
+
+        String actual = view.readView(
+                "agents", 1, "Agent Name: James", false
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("Agent Name: James"));
+        assertFalse(actual.contains("Unread Messages"));
+    }
+
 }
