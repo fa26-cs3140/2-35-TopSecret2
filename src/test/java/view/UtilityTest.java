@@ -11,7 +11,7 @@ class UtilityTest {
 
     @Test
     void missionToStr() {
-        Mission mission = new Mission(1, "MissionTitle", 2);
+        Mission mission = new Mission(1, "MissionTitle", 2, true, Mission.Rules.MOSCOW);
         String actual = Utility.missionToStr(mission);
 
         String expected = """
@@ -53,7 +53,7 @@ class UtilityTest {
 
     @Test
     void agentToStr() {
-        Agent agent = new Agent(1, 3,"AgentName", "1999-02-23", null, "notes");
+        Agent agent = new Agent(1, 3, "AgentName", "1999-02-23", null, "notes", Agent.Statuses.ACTIVE);
         String actual = Utility.agentToStr(agent);
 
         String expected = """
@@ -97,7 +97,7 @@ class UtilityTest {
 
     @Test
     void messageToStr() {
-        Agent agent = new Agent(1,3,"AgentName", "1999-02-23", null, "notes");
+        Agent agent = new Agent(1, 3, "AgentName", "1999-02-23", null, "notes", Agent.Statuses.ACTIVE);
         Message message = new Message(new User(1, "sender"), agent, "Message");
         String actual = Utility.messageToStr(message);
 
@@ -112,8 +112,8 @@ class UtilityTest {
     @Test
     void missionsToStr() {
         List<Mission> missions = List.of(
-                new Mission(1, "MissionTitle1", 2),
-                new Mission(2, "MissionTitle2", 3)
+                new Mission(1, "MissionTitle1", 2, true, Mission.Rules.MOSCOW),
+                new Mission(2, "MissionTitle2", 3, true, Mission.Rules.MOSCOW)
         );
 
         List<String> actual = Utility.missionsToStr(missions);
@@ -163,8 +163,8 @@ class UtilityTest {
     @Test
     void agentsToStr() {
         List<Agent> agents = List.of(
-                new Agent(1, 3, "AgentName1", "1999-02-23", null, "notes1"),
-                new Agent(2, 4, "AgentName2", "2000-03-24", null, "notes2")
+                new Agent(1, 3, "AgentName1", "1999-02-23", null, "notes1", Agent.Statuses.ACTIVE),
+                new Agent(2, 4, "AgentName2", "2000-03-24", null, "notes2", Agent.Statuses.ACTIVE)
         );
 
         List<String> actual = Utility.agentsToStr(agents);
@@ -216,8 +216,8 @@ class UtilityTest {
 
     @Test
     void messagesToStr() {
-        Agent agent1 = new Agent(1, 3, "AgentName1", "1999-02-23", null, "notes1");
-        Agent agent2 = new Agent(2, 4, "AgentName2", "2000-03-24", null, "notes2");
+        Agent agent1 = new Agent(1, 3, "AgentName1", "1999-02-23", null, "notes1", Agent.Statuses.ACTIVE);
+        Agent agent2 = new Agent(2, 4, "AgentName2", "2000-03-24", null, "notes2", Agent.Statuses.ACTIVE);
 
         List<Message> messages = List.of(
                 new Message(new User(1, "sender"), agent1, "Message1"),
