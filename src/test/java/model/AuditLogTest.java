@@ -245,4 +245,67 @@ class AuditLogTest {
         assertEquals(expectedList.get(1).getDateTime(), outputList.get(1).getDateTime());
         assertEquals(expectedList.get(2).getDateTime(), outputList.get(2).getDateTime());
     }
+
+    void logFilterTest() {
+        User sampleUser1 = new User(
+                1,
+                "smitty_werbenmanjensen"
+        );
+
+        User sampleUser2 = new User(
+                7,
+                "james_bond"
+        );
+
+        LoggedAction sampleAction1 = new LoggedAction(
+                0,
+                sampleUser1,
+                "2026-11-20T16:45:54.067758",
+                "Drinking Hat Manual"
+        );
+
+        LoggedAction sampleAction2 = new LoggedAction(
+                1,
+                sampleUser2,
+                "2026-11-20T16:46:20.350122",
+                "Drinking Hat Manual"
+        );
+
+
+        LoggedAction sampleAction3 = new LoggedAction(
+                1,
+                sampleUser2,
+                "2026-11-20T16:46:43.181749",
+                "Secret Recipes"
+        );
+
+        ArrayList<LoggedAction> inputList = new ArrayList<>();
+
+        inputList.add(sampleAction1);
+        inputList.add(sampleAction2);
+        inputList.add(sampleAction3);
+
+        when(mockDataStore.listLogs()).thenReturn(inputList);
+
+        List<LoggedAction> outputList =
+                testedAuditLog.getLogSpecial(
+                        true,
+                        sampleUser2,
+                        ASCENDING
+                );
+
+        assertNotNull(outputList);
+
+        assertEquals(2, outputList.size());
+
+        assertEquals(
+                inputList.get(1).getDateTime(),
+                outputList.get(0).getDateTime()
+        );
+
+        assertEquals(
+                inputList.get(2).getDateTime(),
+                outputList.get(1).getDateTime()
+        );
+    }
 }
