@@ -1,4 +1,3 @@
-
 package view;
 
 import control.ControllerInterface;
@@ -296,6 +295,10 @@ public class TerminalView {
     private void showMainMenu() {
         while (true) {
 
+            if (controller.hasUnreadMessages(currentUser)) {
+                display("*** You have new messages: Unread Messages ***");
+            }
+
 
             int choice = -1;
             if (isAdmin()){
@@ -495,13 +498,13 @@ public class TerminalView {
      * missionID, title, date, content
      *
      * agents:
-     * facilityID, name, date_of_birth, date_of_death, notes
+     * facilityID, name, date_of_birth, date_of_death, notes, status
      *
      * facilities:
-     * name, abbreviation
+     * name, abbreviation, countryID
      *
      * missions:
-     * title, facilityID
+     * title, facilityID, isActive, rules
      *
      * countries:
      * name
@@ -561,6 +564,13 @@ public class TerminalView {
 
                 fields.add(dod);
                 fields.add(notes);
+
+                if (!addChoiceField(fields,
+                        "Agent status (ACTIVE, INACTIVE or DEAD): ",
+                        "ACTIVE", "INACTIVE", "DEAD")) {
+                    return null;
+                }
+
                 break;
 
             case "facilities":
@@ -585,6 +595,16 @@ public class TerminalView {
                 }
 
                 if (!addRequiredField(fields, "Facility ID: ")) {
+                    return null;
+                }
+
+                if (!addChoiceField(fields,
+                        "Mission active (true or false): ", "true", "false")) {
+                    return null;
+                }
+
+                if (!addChoiceField(fields,
+                        "Mission rules (MOSCOW or LONDON): ", "MOSCOW", "LONDON")) {
                     return null;
                 }
                 break;
@@ -614,6 +634,30 @@ public class TerminalView {
 
         fields.add(input);
         return true;
+    }
+
+    private boolean addChoiceField(
+            List<String> fields, String message, String... allowed) {
+
+        while (true) {
+            String input = getRequiredInput(message);
+
+            if (input == null) {
+                return false;
+            }
+
+            for (String option : allowed) {
+                if (option.equalsIgnoreCase(input)) {
+                    fields.add(option);
+                    return true;
+                }
+            }
+
+            System.out.println(
+                    "Invalid input. Enter one of: "
+                            + String.join(", ", allowed) + "."
+            );
+        }
     }
 
     // ---------------- AGENT / MISSION ASSIGNMENT ----------------
