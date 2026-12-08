@@ -321,4 +321,48 @@ public class MessageManagerTest {
             assertEquals("Store down", e.getMessage());
         }
     }
+
+    private static class RecordingListener implements MessageManager.MessageListener {
+        Agent sentTo;
+        Agent readBy;
+
+        @Override
+        public void onMessageSent(Agent recipient) {
+            sentTo = recipient;
+        }
+
+        @Override
+        public void onMessageRead(Agent recipient) {
+            readBy = recipient;
+        }
+    }
+
+    @Test
+    void createMessageNotifiesListener() throws TopSecretException {
+        RecordingListener listener = new RecordingListener();
+        testedMessageManager.setMessageListener(listener);
+        testedMessageManager.createMessage(sampleUser1, sampleAgent1, "Hello");
+        assertEquals(sampleAgent1, listener.sentTo);
+        assertNull(listener.readBy);
+    }
+
+    @Test
+    void createMessageDoesNotNotifyWhenStoreFails() {
+        when(mockDataStore.addMessage(any(Message.class)))
+                .thenThrow(new IllegalArgumentException("no store"));
+        RecordingListener listener = new RecordingListener();
+        testedMessageManager.setMessageListener(listener);
+        assertThrows(TopSecretException.class, () ->
+                testedMessageManager.createMessage(sampleUser1, sampleAgent1, "Hello"));
+        assertNull(listener.sentTo);
+    }
+
+    @Test
+    void readMessageNotifiesListener() throws TopSecretException {
+        RecordingListener listener = new RecordingListener();
+        testedMessageManager.setMessageListener(listener);
+        testedMessageManager.readMessage(sampleMessage1);
+        assertEquals(sampleAgent1, listener.readBy);
+        assertNull(listener.sentTo);
+    }
 }
