@@ -56,25 +56,31 @@ public interface ControllerInterface {
     String editEntry(String username, String itemType, int id, List<String> fields);
     String reviewAuditLog(String username);
 
+    // HW8 (e): the audit log filtered by username and
+    // sorted. sortOrder is "asc" for oldest first, anything
+    // else means newest first. No filter username means no
+    // filtering.
+    String reviewAuditLog(String username, String filterUsername, String sortOrder);
+
     // Joint operations (HW6). The store declares these methods;
     // until C implements them they throw, and the controller
     // returns the message instead of crashing.
     String assignAgentToMission(String username, int agentId, int missionId);
 
-    // Messages (HW6, D's feature, terminal only, not on the web)
+    // Messages (HW6, terminal only, not on the web)
     String sendMessage(String username, String agentName, String message);
     String viewMessages(String username);
 
-    // HW7: web create/edit forms (B)
+    // HW7: web create/edit forms
     record FormField(String field, String label, String value, String type, List<String> options) {
     }
 
     List<FormField> getFormFields(String username, String itemType, int id);
 
-    // HW7: terminal search (D supplies the store search)
+    // HW7: terminal search
     String searchEntries(String username, String query);
 
-    // HW7: web messaging centre (C's feature, B routes it)
+    // HW7: web messaging centre
     String listMessages(String username);
     String readMessage(String username, int messageId);
 
@@ -82,7 +88,7 @@ public interface ControllerInterface {
     // at least one unread message.
     boolean hasUnreadMessages(String username);
 
-    // HW7: web sessions (D's access control, B wires it)
+    // HW7: web sessions
     String listWebSessions(String username);
     String deleteWebSession(String username, String token);
 }

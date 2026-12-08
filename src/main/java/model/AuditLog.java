@@ -45,36 +45,39 @@ public class AuditLog implements AuditLogInterface {
 
         // Filtering happens before sorting because the filtered list
         // may be smaller
-        if (filterEnabled) {
+        if (Boolean.TRUE.equals(filterEnabled)) {
             if (filterByUser == null) {
-                return null;
+                return new ArrayList<>();
             }
 
             activeList.removeIf(log -> {
-                Boolean shouldDelete = false;
                 User currUser = log.getUser();
-                int currUserID = currUser.getUserID();
+                // An entry with no user never matches a filter
+                if (currUser == null) {
+                    return true;
+                }
 
                 // User IDs are compared instead of object because
                 // instances are different
-                if (currUserID != filterByUser.getUserID()) {
-                    shouldDelete = true;
-                }
-
-                return shouldDelete;
+                return currUser.getUserID() != filterByUser.getUserID();
             });
         }
 
-        if (sort == SortType.ASCENDING) {
+        // No sort given means newest first
+        if (sort == null) {
+            sort = SortType.DESCENDING;
+        }
+
+        if (sort == SortType.DESCENDING) {
             activeList.sort(Comparator.comparing(log -> {
                 return LocalDateTime.parse(log.getDateTime());
-            }));
+            }, Comparator.reverseOrder()));
             return activeList;
         }
 
         activeList.sort(Comparator.comparing(log -> {
             return LocalDateTime.parse(log.getDateTime());
-        }, Comparator.reverseOrder()));
+        }));
 
         return activeList;
 

@@ -363,6 +363,9 @@ public class WebServer {
     }
 
     // Audit: the audit log, admin-gated by the controller.
+    // With no query params the plain log is shown; user and
+    // sort params filter and sort it through the overload.
+    // The page always carries the filter form.
     private void handleAudit(HttpExchange exchange) throws IOException {
         String token = sessionToken(exchange);
         String username = sessionUser(token);
@@ -371,8 +374,32 @@ public class WebServer {
             return;
         }
         boolean hasUnread = controller.hasUnreadMessages(username);
-        sendPage(exchange, wrapText("Audit log", controller.reviewAuditLog(username), hasUnread), token);
+        Map<String, String> params = parseForm(exchange.getRequestURI().getRawQuery());
+        String text;
+        if (params.containsKey("user") || params.containsKey("sort")) {
+            text = controller.reviewAuditLog(username, params.get("user"), params.get("sort"));
+        } else {
+            text = controller.reviewAuditLog(username);
+        }
+        String page = wrapText("Audit log", text, hasUnread);
+        if (page.contains("</body>")) {
+            page = page.replace("</body>", AUDIT_FILTER_FORM + "</body>");
+        } else {
+            page = page + AUDIT_FILTER_FORM;
+        }
+        sendPage(exchange, page, token);
     }
+
+    // The audit filter form: a username to filter by, and
+    // newest or oldest first. Plain GET, no JavaScript.
+    private static final String AUDIT_FILTER_FORM = "<form method=\"get\" action=\"/audit\">"
+            + "<label>Username <input type=\"text\" name=\"user\"></label>"
+            + "<label>Sort <select name=\"sort\">"
+            + "<option value=\"desc\">Newest first</option>"
+            + "<option value=\"asc\">Oldest first</option>"
+            + "</select></label>"
+            + "<button type=\"submit\">Filter</button>"
+            + "</form>";
 
     // Logout: drop the session and expire the cookie, then
     // back to the login form.

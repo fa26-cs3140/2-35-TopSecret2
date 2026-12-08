@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import model.AccessControlInterface;
 import model.Agent;
+import model.AuditLog;
 import model.AuditLogInterface;
 import model.Brief;
 import model.Country;
@@ -591,17 +592,49 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         if (!access.isAdmin(username)) {
             return "Not allowed";
         }
+        return auditLines(audit.getLog());
+    }
+
+    // HW8 (e): the audit log filtered by username and
+    // sorted. The filter name must match a real user exactly;
+    // "asc" sorts oldest first, anything else newest first.
+    // Filtering is only on when a filter name is given.
+    @Override
+    public String reviewAuditLog(String username, String filterUsername, String sortOrder) {
+        if (!access.isAdmin(username)) {
+            return "Not allowed";
+        }
+        User filterUser = null;
+        boolean filtering = filterUsername != null && !filterUsername.isEmpty();
+        if (filtering) {
+            for (User user : store.listUsers()) {
+                if (user.getUsername().equals(filterUsername)) {
+                    filterUser = user;
+                    break;
+                }
+            }
+            if (filterUser == null) {
+                return "No user found with this name";
+            }
+        }
+        AuditLog.SortType sort = "asc".equalsIgnoreCase(sortOrder)
+                ? AuditLog.SortType.ASCENDING : AuditLog.SortType.DESCENDING;
+        return auditLines(audit.getLogSpecial(filtering, filterUser, sort));
+    }
+
+    // One line per entry: time, user, action, record.
+    private String auditLines(List<LoggedAction> log) {
         List<String> lines = new ArrayList<>();
-        for (LoggedAction log : audit.getLog()) {
+        for (LoggedAction entry : log) {
             String type;
-            if (log.getAction() == LoggedAction.READ) {
+            if (entry.getAction() == LoggedAction.READ) {
                 type = "read";
-            } else if (log.getAction() == LoggedAction.CREATE) {
+            } else if (entry.getAction() == LoggedAction.CREATE) {
                 type = "create";
             } else {
                 type = "edit";
             }
-            lines.add(log.getDateTime() + " : " + log.getUser().getUsername() + " : " + type + " : " + log.getRecord());
+            lines.add(entry.getDateTime() + " : " + entry.getUser().getUsername() + " : " + type + " : " + entry.getRecord());
         }
         return String.join("\n", lines);
     }
