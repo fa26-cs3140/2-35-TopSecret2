@@ -230,6 +230,102 @@ public class HTMLUtilsTest {
         assertTrue(actual.contains("<title>&lt;Messages&gt;</title>"));
     }
 
+    // Links for one record line, and lists of them.
 
+    @Test
+    public void createRecordLinkTest1() {
+        String actual = HTMLUtils.createRecordLink("agents", "12 : Ghost");
 
+        String expected = "<a href=\"/read?type=agents&amp;id=12\">12 : Ghost</a>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRecordLinkNullLineTest() {
+        assertEquals("", HTMLUtils.createRecordLink("agents", null));
+    }
+
+    @Test
+    public void createRecordLinkLineWithoutIdTest() {
+        assertEquals("Ghost", HTMLUtils.createRecordLink("agents", "Ghost"));
+    }
+
+    @Test
+    public void createRecordLinkNonNumericIdTest() {
+        assertEquals("abc : Ghost", HTMLUtils.createRecordLink("agents", "abc : Ghost"));
+    }
+
+    @Test
+    public void createRecordLinkEscapesLabelTest() {
+        String actual = HTMLUtils.createRecordLink("agents", "12 : <Ghost>");
+
+        String expected = "<a href=\"/read?type=agents&amp;id=12\">12 : &lt;Ghost&gt;</a>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRecordLinkKeepsExtraColonsInLabelTest() {
+        String actual = HTMLUtils.createRecordLink("briefs", "3 : Title: Part Two");
+
+        String expected = "<a href=\"/read?type=briefs&amp;id=3\">3 : Title: Part Two</a>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRelatedListNullTest() {
+        assertEquals("<p>None</p>", HTMLUtils.createRelatedList("agents", null));
+    }
+
+    @Test
+    public void createRelatedListBlankTest() {
+        assertEquals("<p>None</p>", HTMLUtils.createRelatedList("agents", "   "));
+    }
+
+    @Test
+    public void createRelatedListNoneTest() {
+        assertEquals("<p>None</p>", HTMLUtils.createRelatedList("agents", "None"));
+    }
+
+    @Test
+    public void createRelatedListSingleRecordTest() {
+        String actual = HTMLUtils.createRelatedList("agents", "1 : Ghost");
+
+        String expected = "<ul><li><a href=\"/read?type=agents&amp;id=1\">1 : Ghost</a></li></ul>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRelatedListMultipleRecordsTest() {
+        String actual = HTMLUtils.createRelatedList("agents", "1 : Ghost\n2 : Agent Two");
+
+        String expected = "<ul>"
+                + "<li><a href=\"/read?type=agents&amp;id=1\">1 : Ghost</a></li>"
+                + "<li><a href=\"/read?type=agents&amp;id=2\">2 : Agent Two</a></li>"
+                + "</ul>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRelatedListSkipsBlankLinesTest() {
+        String actual = HTMLUtils.createRelatedList("agents", "1 : Ghost\n\n2 : Agent Two\n");
+
+        String expected = "<ul>"
+                + "<li><a href=\"/read?type=agents&amp;id=1\">1 : Ghost</a></li>"
+                + "<li><a href=\"/read?type=agents&amp;id=2\">2 : Agent Two</a></li>"
+                + "</ul>";
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void createRelatedListPlainLineTest() {
+        String actual = HTMLUtils.createRelatedList("agents", "Ghost");
+
+        assertEquals("<ul><li>Ghost</li></ul>", actual);
+    }
 }

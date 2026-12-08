@@ -807,4 +807,47 @@ public class TerminalViewTest {
 
         verify(controller).assignAgentToMission("alice", 4, 7);
     }
+
+    // ---------------- WEB SESSIONS ----------------
+
+    @Test
+    public void adminCanListWebSessions() {
+        createView("alice\npassword\n12\n1\n3\n13\n");
+        mockSuccessfulLogin(true);
+
+        when(controller.listWebSessions("alice"))
+                .thenReturn("Session list");
+
+        assertEquals(0, view.run());
+
+        verify(controller).listWebSessions("alice");
+        assertTrue(getOutput().contains("Session list"));
+    }
+
+    @Test
+    public void adminCanRevokeWebSession() {
+        createView("alice\npassword\n12\n2\ntoken123\n3\n13\n");
+        mockSuccessfulLogin(true);
+
+        when(controller.deleteWebSession("alice", "token123"))
+                .thenReturn("Session revoked.");
+
+        assertEquals(0, view.run());
+
+        verify(controller).deleteWebSession("alice", "token123");
+        assertTrue(getOutput().contains("Session revoked."));
+    }
+
+    @Test
+    public void webSessionsMenuRepromptsForInvalidChoice() {
+        createView("alice\npassword\n12\n9\n3\n13\n");
+        mockSuccessfulLogin(true);
+
+        assertEquals(0, view.run());
+
+        verify(controller, never()).listWebSessions(anyString());
+        assertTrue(getOutput().contains(
+                "Invalid input. Enter an integer between 1 and 3."
+        ));
+    }
 }
