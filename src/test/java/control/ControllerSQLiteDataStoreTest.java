@@ -226,8 +226,9 @@ public class ControllerSQLiteDataStoreTest {
         controller.addEntry("boss", "agents",
                 List.of("1", "New Agent", "1990-01-01", "2000-01-01", "Notes", "DEAD"));
         controller.editEntry("boss", "agents", 11,
-                List.of("1", "New Agent", "1990-01-01", "", "Notes", "DEAD"));
+                List.of("1", "New Agent", "1990-01-01", "", "Notes", "ACTIVE"));
         assertNull(store.getAgentByID(11).getDate_of_death());
+        assertEquals(Agent.Statuses.ACTIVE, store.getAgentByID(11).getStatus());
     }
 
     @Test

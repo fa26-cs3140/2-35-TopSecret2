@@ -63,7 +63,7 @@ public class ControllerMessageManagerTest {
     @Test
     void viewMessagesReturnsRealMessage() {
         controller.sendMessage("boss", "Courier", "Meet at dawn");
-        assertEquals("Meet at dawn", controller.viewMessages("courier"));
+        assertEquals("Meet at dawn (unread)", controller.viewMessages("courier"));
     }
 
     @Test
@@ -87,14 +87,14 @@ public class ControllerMessageManagerTest {
     void sendMessageFindsSeededAgentByName() {
         assertEquals("Message sent to Ghost",
                 controller.sendMessage("boss", "ghost", "Seeded hello"));
-        assertEquals("Seeded hello", controller.viewMessages("GHOST"));
+        assertEquals("Seeded hello (unread)", controller.viewMessages("GHOST"));
     }
 
     @Test
     void viewMessagesJoinsMultipleMessages() {
         controller.sendMessage("boss", "Courier", "First");
         controller.sendMessage("boss", "Courier", "Second");
-        assertEquals("First\nSecond", controller.viewMessages("courier"));
+        assertEquals("First (unread)\nSecond (unread)", controller.viewMessages("courier"));
     }
 
     @Test
@@ -160,6 +160,6 @@ public class ControllerMessageManagerTest {
     void viewMessagesShowsOnlyOwnMessages() {
         controller.sendMessage("boss", "Courier", "For Courier");
         controller.sendMessage("boss", "Ghost", "For Ghost");
-        assertEquals("For Courier", controller.viewMessages("courier"));
+        assertEquals("For Courier (unread)", controller.viewMessages("courier"));
     }
 }

@@ -724,7 +724,7 @@ public class ControllerTest {
         when(messages.retrieveMessages(any(Agent.class))).thenReturn(List.of(
                 new Message(new User(1, "ghost"), ghost, "Hello"),
                 new Message(new User(1, "ghost"), ghost, "World")));
-        assertEquals("Hello\nWorld", controller.viewMessages("ghost"));
+        assertEquals("Hello (unread)\nWorld (unread)", controller.viewMessages("ghost"));
     }
 
     @Test

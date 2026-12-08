@@ -121,5 +121,24 @@ public class ControllerAccessControlTest {
         assertEquals("alice\nbob", controller.listUsernames("boss"));
         assertEquals("Not allowed", controller.listUsernames("alice"));
     }
+
+    @Test
+    void firstAccountIsAdminImmediately() {
+        AccessControl fresh = new AccessControl(Set.of(), Set.of());
+        Controller first = new Controller(users, fresh, store,
+                mock(AuditLogInterface.class), mock(MessageManager.class), mock(SessionManager.class));
+        assertEquals("Account is created!",
+                first.createFirstAccount("alice", "Pass123", "Pass123"));
+        assertTrue(first.isAdmin("alice"));
+        assertTrue(first.showMainMenu("alice").contains("7. Create a new user"));
+    }
+
+    @Test
+    void createdUserCanBePromotedImmediately() {
+        assertEquals("", controller.createUser("boss", "carol"));
+        assertEquals("carol was promoted",
+                controller.manageAccess("boss", "carol", "promote"));
+        assertTrue(controller.isAdmin("carol"));
+    }
 }
 

@@ -36,6 +36,35 @@ public class AccessControlTest {
     }
 
     @Test
+    void registerFirstUserBecomesAdmin() {
+        AccessControl accessControl = new AccessControl(Set.of(), Set.of());
+        accessControl.registerUser("alice");
+        assertTrue(accessControl.isAdmin("alice"));
+        assertTrue(accessControl.hasPermission("alice", "create"));
+    }
+
+    @Test
+    void registerLaterUserIsNotAdmin() {
+        AccessControl accessControl = new AccessControl(
+                Set.of("boss"), Set.of("boss", "alice"));
+        accessControl.registerUser("carol");
+        assertFalse(accessControl.isAdmin("carol"));
+        assertTrue(accessControl.hasPermission("carol", "read"));
+        assertFalse(accessControl.hasPermission("carol", "create"));
+    }
+
+    @Test
+    void registerFirstUserPersistsAcrossInstances() {
+        Path rolesFile = tempDir.resolve("roles.txt");
+        AccessControl first = new AccessControl(
+                new HashSet<>(), new HashSet<>(), rolesFile);
+        first.registerUser("alice");
+        AccessControl second = new AccessControl(
+                new HashSet<>(), new HashSet<>(), rolesFile);
+        assertTrue(second.isAdmin("alice"));
+    }
+
+    @Test
     public void testIsAdmin() {
         Set<String> admins = new HashSet<>(Set.of("admin"));
         Set<String> users = new HashSet<>(Set.of("admin", "agent"));
