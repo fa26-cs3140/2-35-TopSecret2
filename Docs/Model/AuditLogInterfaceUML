@@ -4,3 +4,4 @@ AuditLogInterface
 -----------------------------------------------------
 + log(action: LoggedAction): LoggedAction
 + getLog(): List<LoggedAction>
++ getLogSpecial(filterEnabled: Boolean, filterByUser: User, sort: AuditLog.SortType): List<LoggedAction>
