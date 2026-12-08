@@ -2,7 +2,9 @@ package model;
 
 import org.junit.jupiter.api.Test;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,6 +53,45 @@ public class AccessControlTest {
         assertFalse(accessControl.isAdmin("carol"));
         assertTrue(accessControl.hasPermission("carol", "read"));
         assertFalse(accessControl.hasPermission("carol", "create"));
+    }
+
+    // A stale roles file naming someone else must not steal the
+    // first account's admin: the database was empty at startup.
+    @Test
+    void firstUserBecomesAdminDespiteStaleRolesFile() throws Exception {
+        Path rolesFile = tempDir.resolve("roles.txt");
+        Files.write(rolesFile, List.of("user:ghost", "admin:ghost"));
+        AccessControl accessControl = new AccessControl(
+                new HashSet<>(), new HashSet<>(), rolesFile);
+        accessControl.registerUser("alice");
+        assertTrue(accessControl.isAdmin("alice"));
+    }
+
+    // The file's admins union with the database bootstrap admin:
+    // neither side loses its admin.
+    @Test
+    void fileAdminsUnionWithBootstrapAdmin() throws Exception {
+        Path rolesFile = tempDir.resolve("roles.txt");
+        Files.write(rolesFile, List.of("user:ghost", "admin:ghost"));
+        AccessControl accessControl = new AccessControl(
+                new HashSet<>(Set.of("boss")),
+                new HashSet<>(Set.of("boss")), rolesFile);
+        assertTrue(accessControl.isAdmin("boss"));
+        assertTrue(accessControl.isAdmin("ghost"));
+    }
+
+    // Only the first account gets admin, even with a stale file:
+    // the second real user is a standard user.
+    @Test
+    void laterUserIsNotAdminWithStaleRolesFile() throws Exception {
+        Path rolesFile = tempDir.resolve("roles.txt");
+        Files.write(rolesFile, List.of("user:ghost", "admin:ghost"));
+        AccessControl accessControl = new AccessControl(
+                new HashSet<>(), new HashSet<>(), rolesFile);
+        accessControl.registerUser("alice");
+        accessControl.registerUser("bob");
+        assertTrue(accessControl.isAdmin("alice"));
+        assertFalse(accessControl.isAdmin("bob"));
     }
 
     @Test
