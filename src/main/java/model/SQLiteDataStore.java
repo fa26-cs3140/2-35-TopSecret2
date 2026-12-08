@@ -489,7 +489,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
     public Mission updateMission(Mission mission) {
         String sql = """
         UPDATE missions
-        SET title = ?, facility_ID = ?, status = ?
+        SET title = ?, facility_ID = ?, status = ?, rules = ?
         WHERE mission_ID = ?
         """;
 
@@ -505,14 +505,15 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                 pstmt.setString(1, mission.getTitle());
                 pstmt.setInt(2, mission.getFacilityID());
                 pstmt.setString(3, mission.isActive() ? "Active" : "Inactive");
-                pstmt.setInt(4, mission.getMissionID());
+                pstmt.setString(4, mission.getRulesType().name());
+                pstmt.setInt(5, mission.getMissionID());
 
                 if (pstmt.executeUpdate() == 0) {
                     throw new IllegalArgumentException("Mission does not exist.");
                 }
             }
 
-            // Remove existing agent assignments if the mission is inactive
+            // Remove current agent assignments if the mission is inactive.
             if (!mission.isActive()) {
                 try (PreparedStatement pstmt =
                              connection.prepareStatement(deleteAssignmentsSql)) {
@@ -524,7 +525,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
             connection.commit();
             return mission;
 
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             try {
                 connection.rollback();
             } catch (SQLException rollbackException) {
