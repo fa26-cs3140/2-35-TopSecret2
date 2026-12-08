@@ -8,4 +8,6 @@ public interface AuditLogInterface {
 
     // Get the contents of the audit log
     List<LoggedAction> getLog();
+
+    List<LoggedAction> getLogSpecial(Boolean filterEnabled, User filterByUser, AuditLog.SortType sort);
 }
