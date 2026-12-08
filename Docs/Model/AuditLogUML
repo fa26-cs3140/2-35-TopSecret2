@@ -5,3 +5,10 @@ AuditLog
 + AuditLog(dataStore: DataStoreInterface)
 + log(action: LoggedAction): LoggedAction
 + getLog(): List<LoggedAction>
++ getLogSpecial(filterEnabled: Boolean, filterByUser: User, sort: SortType): List<LoggedAction>
+
+<<enumeration>>
+SortType
+-----------------------------------------------------
+ASCENDING
+DESCENDING
