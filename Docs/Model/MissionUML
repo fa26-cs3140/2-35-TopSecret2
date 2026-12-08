@@ -14,6 +14,7 @@ model.Mission
 + isActive(): boolean
 + setIsActive(isActive: boolean): void
 + getRulesType(): Rules
++ getJSONBriefs(briefs: List<Brief>): List<String>
 
 <<enumeration>>
 Rules
