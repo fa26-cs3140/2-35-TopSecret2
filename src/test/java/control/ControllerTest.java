@@ -1045,4 +1045,56 @@ public class ControllerTest {
     void deleteWebSessionRefusesNonAdmin() {
         assertEquals("Not allowed", controller.deleteWebSession("alice", "token-1"));
     }
+
+    // HW8 (f): download a mission's briefs as JSON.
+    @Test
+    void downloadBriefsJsonReturnsNotFound() {
+        assertEquals("No mission found with this id", controller.downloadBriefsJson("alice", 99));
+    }
+
+    @Test
+    void downloadBriefsJsonEmptyBriefs() {
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW));
+        when(store.listBriefsForMission(1)).thenReturn(List.of());
+        assertEquals("{\n  \"title\": \"Op\",\n  \"missionID\": \"1\",\n  \"briefs\": [\n  ]\n}",
+                controller.downloadBriefsJson("alice", 1));
+    }
+
+    @Test
+    void downloadBriefsJsonSerializesBriefs() {
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW));
+        when(store.listBriefsForMission(1)).thenReturn(List.of(
+                new Brief(1, 1, "First", "2026-01-01", "Go"),
+                new Brief(2, 1, "Second", "2026-01-02", "Stay")));
+        String expected = """
+                {
+                  "title": "Op",
+                  "missionID": "1",
+                  "briefs": [
+                    {
+                      "briefID": 1,
+                      "title": "First",
+                      "date": "2026-01-01",
+                      "content": "Go"
+                    },
+                    {
+                      "briefID": 2,
+                      "title": "Second",
+                      "date": "2026-01-02",
+                      "content": "Stay"
+                    }
+                  ]
+                }""";
+        assertEquals(expected, controller.downloadBriefsJson("alice", 1));
+    }
+
+    @Test
+    void downloadBriefsJsonEscapesQuotesAndNewlines() {
+        when(store.getMission(1)).thenReturn(new Mission(1, "Op", 2, true, Mission.Rules.MOSCOW));
+        when(store.listBriefsForMission(1)).thenReturn(List.of(
+                new Brief(1, 1, "Say \"hi\"\nnow", "2026-01-01", "Go")));
+        String json = controller.downloadBriefsJson("alice", 1);
+        assertTrue(json.contains("Say \\\"hi\\\"\\nnow"));
+        assertFalse(json.contains("Say \"hi\"\nnow"));
+    }
 }
