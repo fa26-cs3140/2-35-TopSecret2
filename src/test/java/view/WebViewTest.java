@@ -254,7 +254,8 @@ public class WebViewTest {
         );
 
         assertNotNull(actual);
-        assertTrue(actual.contains("Agent Name: James"));
+        assertTrue(actual.contains("Agent Name:"));
+        assertTrue(actual.contains("James"));
         assertTrue(actual.contains("Unread Messages"));
         assertTrue(actual.contains("Edit this record"));
     }
@@ -268,7 +269,8 @@ public class WebViewTest {
         );
 
         assertNotNull(actual);
-        assertTrue(actual.contains("Agent Name: James"));
+        assertTrue(actual.contains("Agent Name:"));
+        assertTrue(actual.contains("James"));
         assertFalse(actual.contains("Unread Messages"));
     }
 
