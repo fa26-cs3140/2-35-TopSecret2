@@ -1,8 +1,18 @@
 package view;
 
+import java.nio.file.Path;
+import java.nio.file.Files;
+
 public class WebView {
 
+    private final Path portraitFolder;
+
     public WebView() {
+        this(Path.of("portraits"));
+    }
+
+    public WebView(Path portraitFolder) {
+        this.portraitFolder = portraitFolder;
     }
 
     /**
@@ -62,8 +72,16 @@ public class WebView {
      * @return the generated HTML page
      */
     public String generateHTML(String title, String text, boolean hasUnread) {
-        // TODO: Implement after writing tests
-        return null;
+        String page = generateHTML(title, text);
+
+        if (!hasUnread || page == null) {
+            return page;
+        }
+
+        return page.replace(
+                "</body>",
+                "<p><strong>Unread Messages</strong></p></body>"
+        );
     }
 
     /**
@@ -218,7 +236,39 @@ public class WebView {
         StringBuilder body = new StringBuilder();
 
         body.append(HTMLUtils.createHeading(title));
+
+        if ("agents".equalsIgnoreCase(type) && id > 0) {
+            for (String ext : new String[]{".png", ".jpg", ".gif"}) {
+                if (Files.exists(portraitFolder.resolve(id + ext))) {
+                    body.append("<img src=\"/portraits/")
+                            .append(id).append(ext)
+                            .append("\" alt=\"Agent portrait\" width=\"200\">");
+                    break;
+                }
+            }
+        }
+
         body.append(renderRecord(type, record));
+
+        if ("agents".equalsIgnoreCase(type) && id > 0) {
+            body.append("""
+            <form action="/portraits" method="POST"
+                  enctype="multipart/form-data">
+                <input type="hidden" name="agentID" value="%d">
+                <label>Upload Agent Portrait:</label>
+                <input type="file" name="portrait" accept="image/*" required>
+                <button type="submit">Upload Portrait</button>
+            </form>
+            """.formatted(id));
+        }
+
+        if ("missions".equalsIgnoreCase(type) && id > 0) {
+            body.append("<p>")
+                    .append(HTMLUtils.createLink(
+                            "/create?type=briefs&missionID=" + id,
+                            "Add Brief"))
+                    .append("</p>");
+        }
 
         if (id > 0) {
             body.append("<p>")
@@ -251,8 +301,16 @@ public class WebView {
      * @return the generated HTML page
      */
     public String readView(String type, int id, String record, boolean hasUnread) {
-        // TODO: Implement after writing tests
-        return null;
+        String page = readView(type, id, record);
+
+        if (!hasUnread || page == null) {
+            return page;
+        }
+
+        return page.replace(
+                "</body>",
+                "<p><strong>Unread Messages</strong></p></body>"
+        );
     }
 
     private String renderRecord(String type, String record) {
