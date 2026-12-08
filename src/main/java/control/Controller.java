@@ -3,6 +3,8 @@ package control;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import model.AccessControlInterface;
 import model.Agent;
 import model.AuditLogInterface;
@@ -27,13 +29,21 @@ import model.UserManagerInterface;
 // later through assignAgentToMission); an invalid itemType in
 // readEntry returns "Invalid option" instead of the old UI's
 // impossible-case text, since the web can pass any type.
-public class Controller implements ControllerInterface {
+public class Controller implements ControllerInterface, MessageManager.MessageListener {
     private final UserManagerInterface users;
     private final AccessControlInterface access;
     private final DataStoreInterface store;
     private final AuditLogInterface audit;
     private final MessageManager messages;
     private final SessionManager sessions;
+
+    // Event-driven (d): the usernames with at least one
+    // unread message, keyed by lowercase agent name. The
+    // send/read events keep this set; renders only read it,
+    // they never scan the message table. A concurrent set:
+    // the web server calls from several threads.
+    private final Set<String> unreadUsers = ConcurrentHashMap.newKeySet();
+    private boolean unreadSeeded = false;
 
     public Controller(UserManagerInterface users, AccessControlInterface access,
                       DataStoreInterface store, AuditLogInterface audit,
@@ -44,6 +54,87 @@ public class Controller implements ControllerInterface {
         this.audit = audit;
         this.messages = messages;
         this.sessions = sessions;
+        if (messages != null) {
+            messages.setMessageListener(this);
+        }
+    }
+
+    // The first check seeds the set, instead of the
+    // constructor: seeding in the constructor would touch
+    // the store for every Controller, even ones that never
+    // answer a message question.
+    private void ensureSeeded() {
+        if (unreadSeeded) {
+            return;
+        }
+        unreadSeeded = true;
+        seedUnreadUsers();
+    }
+
+    // One scan, so messages sent before this Controller
+    // existed still show. A store failure here must not
+    // stop the app; the set just starts empty and the
+    // events fill it from then on.
+    private void seedUnreadUsers() {
+        if (store == null || messages == null) {
+            return;
+        }
+        try {
+            for (Agent agent : store.listAgents()) {
+                if (agent == null || agent.getName() == null) {
+                    continue;
+                }
+                List<Message> found = messages.retrieveMessages(agent);
+                if (found == null) {
+                    continue;
+                }
+                for (Message m : found) {
+                    if (m != null && !m.isRead()) {
+                        unreadUsers.add(agent.getName().toLowerCase());
+                        break;
+                    }
+                }
+            }
+        } catch (RuntimeException | TopSecretException e) {
+            // Seed failed; the events below keep the set.
+        }
+    }
+
+    @Override
+    public void onMessageSent(Agent recipient) {
+        if (recipient == null || recipient.getName() == null) {
+            return;
+        }
+        unreadUsers.add(recipient.getName().toLowerCase());
+    }
+
+    @Override
+    public void onMessageRead(Agent recipient) {
+        if (recipient == null || recipient.getName() == null) {
+            return;
+        }
+        if (messages == null) {
+            unreadUsers.remove(recipient.getName().toLowerCase());
+            return;
+        }
+        // The read may not have cleared the last unread
+        // message, so re-check this agent only, on the
+        // event, not on every render.
+        try {
+            List<Message> found = messages.retrieveMessages(recipient);
+            if (found == null) {
+                return;
+            }
+            for (Message m : found) {
+                if (m != null && !m.isRead()) {
+                    return;
+                }
+            }
+            unreadUsers.remove(recipient.getName().toLowerCase());
+        } catch (TopSecretException e) {
+            // Cannot confirm the read cleared everything;
+            // keep the indicator rather than hiding mail.
+        }
     }
 
     @Override
@@ -737,27 +828,17 @@ public class Controller implements ControllerInterface {
         return "No message found with this id";
     }
 
-    // HW8 (d): true when the user has at least one unread
-    // message. No matching agent, no messages, or a store
-    // failure all mean false, never an exception.
+    // HW8 (d), event-driven: true when the user is in the
+    // unread set the send/read events keep. No store query
+    // happens here after the one seeding scan; an unknown
+    // user is simply not in it.
     @Override
     public boolean hasUnreadMessages(String username) {
-        Agent self = findAgentByName(username);
-        if (self == null) {
+        if (username == null) {
             return false;
         }
-        List<Message> found;
-        try {
-            found = messages.retrieveMessages(self);
-        } catch (TopSecretException e) {
-            return false;
-        }
-        for (Message m : found) {
-            if (!m.isRead()) {
-                return true;
-            }
-        }
-        return false;
+        ensureSeeded();
+        return unreadUsers.contains(username.toLowerCase());
     }
 
     @Override
