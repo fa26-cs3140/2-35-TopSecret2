@@ -117,6 +117,19 @@ public class    AccessControl implements AccessControlInterface {
     }
 
     @Override
+    public void registerUser(String username) {
+        if (username == null || users.contains(username)) {
+            return;
+        }
+        boolean firstUser = users.isEmpty() && admins.isEmpty();
+        users.add(username);
+        if (firstUser) {
+            admins.add(username);
+        }
+        saveRoles();
+    }
+
+    @Override
     public boolean hasPermission(String username, String action) {
         if (username == null || action == null || !users.contains(username)) {
             return false;
