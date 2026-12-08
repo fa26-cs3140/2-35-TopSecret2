@@ -197,4 +197,39 @@ public class HTMLUtilsTest {
     }
 
 
+    @Test
+    public void createPageWithUnreadMessagesTest() {
+        String actual = HTMLUtils.createPage(
+                "Messages", "<h1>Messages</h1>", true
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("<title>Messages</title>"));
+        assertTrue(actual.contains("<h1>Messages</h1>"));
+        assertTrue(actual.contains("Unread Messages"));
+    }
+
+    @Test
+    public void createPageWithoutUnreadMessagesTest() {
+        String actual = HTMLUtils.createPage(
+                "Messages", "<h1>Messages</h1>", false
+        );
+
+        assertNotNull(actual);
+        assertTrue(actual.contains("<title>Messages</title>"));
+        assertTrue(actual.contains("<h1>Messages</h1>"));
+        assertFalse(actual.contains("Unread Messages"));
+    }
+
+    @Test
+    public void createPageWithUnreadMessagesEscapesTitleTest() {
+        String actual = HTMLUtils.createPage(
+                "<Messages>", "Content", true
+        );
+
+        assertTrue(actual.contains("<title>&lt;Messages&gt;</title>"));
+    }
+
+
+
 }
