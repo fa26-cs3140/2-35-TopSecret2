@@ -65,7 +65,7 @@ public class AuditLog implements AuditLogInterface {
             });
         }
 
-        if (sort == SortType.DESCENDING) {
+        if (sort == SortType.ASCENDING) {
             activeList.sort(Comparator.comparing(log -> {
                 return LocalDateTime.parse(log.getDateTime());
             }));
