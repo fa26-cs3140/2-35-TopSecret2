@@ -218,6 +218,92 @@ public class TerminalViewTest {
         verify(controller).showMainMenu("alice");
     }
 
+
+    @Test
+    public void mainMenuDisplaysUnreadMessageIndicator() {
+        createView("alice\npassword\n13\n");
+        mockSuccessfulLogin(true);
+
+        when(controller.hasUnreadMessages("alice")).thenReturn(true);
+
+        assertEquals(0, view.run());
+
+        assertTrue(getOutput().contains("Unread Messages"));
+        verify(controller).hasUnreadMessages("alice");
+    }
+
+    @Test
+    public void mainMenuDoesNotDisplayUnreadMessageIndicator() {
+        createView("alice\npassword\n13\n");
+        mockSuccessfulLogin(true);
+
+        when(controller.hasUnreadMessages("alice")).thenReturn(false);
+
+        assertEquals(0, view.run());
+
+        assertFalse(getOutput().contains("Unread Messages"));
+        verify(controller).hasUnreadMessages("alice");
+    }
+
+    @Test
+    public void adminAddAgentRepromptsForInvalidStatus() {
+        createView(
+                "alice\npassword\n2\n3\n4\nAgent Name\n1990-01-01\n\nNotes\nretired\nDead\n5\n13\n"
+        );
+        mockSuccessfulLogin(true);
+
+        when(controller.browseMainMenu("alice", "agents"))
+                .thenReturn("Browse agents");
+        when(controller.addEntry(eq("alice"), eq("agents"), anyList()))
+                .thenReturn("Agent added.");
+
+        assertEquals(0, view.run());
+
+        assertTrue(getOutput().contains("Invalid input. Enter one of: ACTIVE, INACTIVE, DEAD."));
+        verify(controller).addEntry(
+                "alice",
+                "agents",
+                List.of("4", "Agent Name", "1990-01-01", "", "Notes", "DEAD")
+        );
+    }
+
+    @Test
+    public void adminAddMissionRepromptsForInvalidActiveAndRules() {
+        createView(
+                "alice\npassword\n4\n3\nMission Title\n7\nmaybe\nfalse\nparis\nLondon\n5\n13\n"
+        );
+        mockSuccessfulLogin(true);
+
+        when(controller.browseMainMenu("alice", "missions"))
+                .thenReturn("Browse missions");
+        when(controller.addEntry(eq("alice"), eq("missions"), anyList()))
+                .thenReturn("Mission added.");
+
+        assertEquals(0, view.run());
+
+        String output = getOutput();
+        assertTrue(output.contains("Invalid input. Enter one of: true, false."));
+        assertTrue(output.contains("Invalid input. Enter one of: MOSCOW, LONDON."));
+        verify(controller).addEntry(
+                "alice",
+                "missions",
+                List.of("Mission Title", "7", "false", "LONDON")
+        );
+    }
+
+    @Test
+    public void adminAddAgentStopsWhenInputEndsAtStatus() {
+        createView("alice\npassword\n2\n3\n4\nAgent Name\n1990-01-01\n\nNotes\n");
+        mockSuccessfulLogin(true);
+
+        when(controller.browseMainMenu("alice", "agents"))
+                .thenReturn("Browse agents");
+
+        assertEquals(0, view.run());
+
+        verify(controller, never()).addEntry(eq("alice"), eq("agents"), anyList());
+    }
+
     @Test
     public void adminCanChangePassword() {
         createView(
