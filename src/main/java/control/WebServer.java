@@ -125,6 +125,12 @@ public class WebServer {
     private String wrapText(String title, String text, boolean hasUnread) {
         String html = view.generateHTML(title, text, hasUnread);
         if (html == null || html.isEmpty()) {
+            // The unread overload is still a stub: the plain
+            // view renders a proper page, only the indicator
+            // is lost, instead of raw terminal text.
+            html = view.generateHTML(title, text);
+        }
+        if (html == null || html.isEmpty()) {
             html = "<html><head><title>" + escape(title)
                     + "</title></head><body><pre>" + escape(text)
                     + "</pre></body></html>";
@@ -326,7 +332,16 @@ public class WebServer {
         }
         String text = controller.readEntry(username, type, id);
         boolean found = !isReadNotFound(text);
-        String page = found ? view.readView(type, id, text, hasUnread) : wrapText("Read: " + type, text, hasUnread);
+        String page = null;
+        if (found) {
+            page = view.readView(type, id, text, hasUnread);
+            if (page == null || page.isEmpty()) {
+                page = view.readView(type, id, text);
+            }
+        }
+        if (page == null || page.isEmpty()) {
+            page = wrapText("Read: " + type, text, hasUnread);
+        }
         sendPage(exchange, page, token);
     }
 

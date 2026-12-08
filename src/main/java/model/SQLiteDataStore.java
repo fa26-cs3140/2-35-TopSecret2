@@ -1405,9 +1405,10 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                         throw new IllegalArgumentException("Agent does not exist.");
                     }
 
-                    if (!"ACTIVE".equals(rs.getString("status"))) {
-                        throw new IllegalArgumentException(
-                                "Cannot assign an inactive or dead agent to a mission.");
+                    if ("DEAD".equals(rs.getString("status"))) {
+                        throw new IllegalArgumentException("Agent is dead.");
+                    } else if (!"ACTIVE".equals(rs.getString("status"))) {
+                        throw new IllegalArgumentException("Agent is not active.");
                     }
                 }
             }
@@ -1422,8 +1423,7 @@ public class SQLiteDataStore implements DataStoreInterface, AutoCloseable {
                     }
 
                     if (!"Active".equals(rs.getString("status"))) {
-                        throw new IllegalArgumentException(
-                                "Cannot assign an agent to an inactive mission.");
+                        throw new IllegalArgumentException("Mission is not active.");
                     }
                 }
             }
