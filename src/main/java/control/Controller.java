@@ -153,7 +153,8 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
     }
 
     // First account: create the user, then set the password.
-    // The first account is admin by the bootstrap rule in main.
+    // Registering makes the first user an admin right away
+    // instead of only after a restart.
     @Override
     public String createFirstAccount(String username, String password1, String passwordConfirm) {
         try {
@@ -162,6 +163,7 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         } catch (TopSecretException e) {
             return e.getMessage();
         }
+        access.registerUser(username);
         return "Account is created!";
     }
 
@@ -187,6 +189,7 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         } catch (TopSecretException e) {
             return e.getMessage();
         }
+        access.registerUser(newUsername);
         return "";
     }
 
@@ -487,7 +490,9 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         // of death and notes. Every other field is required, so
         // a blank stays "" and the constructor or parse throws
         // IllegalArgumentException, which is caught below,
-        // instead of a NullPointerException escaping.
+        // instead of a NullPointerException escaping. Copy the
+        // list first: callers may pass an immutable list.
+        fields = new ArrayList<>(fields);
         if ("agents".equals(itemType)) {
             if (fields.size() > 3 && fields.get(3) != null && fields.get(3).isBlank()) {
                 fields.set(3, null);
@@ -653,7 +658,7 @@ public class Controller implements ControllerInterface, MessageManager.MessageLi
         }
         List<String> lines = new ArrayList<>();
         for (Message m : found) {
-            lines.add(m.getMessageContent());
+            lines.add(m.getMessageContent() + (m.isRead() ? "" : " (unread)"));
         }
         return String.join("\n", lines);
     }
