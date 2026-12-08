@@ -120,13 +120,12 @@ public class Agent {
     }
 
     public void setStatus(Statuses status) {
-        if (this.date_of_death != null) {
-            if (status == Statuses.ACTIVE ||  status == Statuses.INACTIVE) {
-                throw new IllegalArgumentException("Agent status must be dead or date of death must be null");
-            }
-        }else  {
-            this.status = status;
+        if (this.date_of_death != null && status != Statuses.DEAD) {
+            throw new IllegalArgumentException(
+                    "Agent status must be DEAD when date of death is not null.");
         }
+
+        this.status = status;
     }
 
     public enum Statuses {
